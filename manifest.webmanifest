@@ -1,0 +1,26 @@
+{
+  "name": "英語兔影片數據儀表板",
+  "short_name": "英語兔儀表板",
+  "description": "英語兔（@yingyutu）152 支影片數據 EDA：觀看、按讚、時長與標題型態互動分析。",
+  "lang": "zh-Hant",
+  "start_url": ".",
+  "scope": ".",
+  "display": "standalone",
+  "orientation": "any",
+  "background_color": "#eef3f1",
+  "theme_color": "#0c7a5c",
+  "icons": [
+    {
+      "src": "icon.svg",
+      "sizes": "any",
+      "type": "image/svg+xml",
+      "purpose": "any"
+    },
+    {
+      "src": "icon-maskable.svg",
+      "sizes": "any",
+      "type": "image/svg+xml",
+      "purpose": "maskable"
+    }
+  ]
+}
