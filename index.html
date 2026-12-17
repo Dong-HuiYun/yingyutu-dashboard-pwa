@@ -1,0 +1,890 @@
+<!doctype html>
+<html lang="zh-Hant">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+    <meta name="color-scheme" content="light dark" />
+    <link rel="icon" href="data:," />
+    <title>英語兔影片數據儀表板</title>
+    <link rel="preconnect" href="https://fonts.googleapis.com" />
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+    <link href="https://fonts.googleapis.com/css2?family=Noto+Sans+TC:wght@400;500;700;900&family=Noto+Serif+TC:wght@700;900&display=swap" rel="stylesheet" />
+    <style>
+      button, [role="button"], select, summary, input:not([type="checkbox"], [type="radio"]) { min-height: 2.25rem; }
+      body { padding-bottom: max(env(safe-area-inset-bottom, 0px), var(--bottom-padding, 0px)); }
+    </style>
+    <style>
+      :root{
+        --bg:#eef3f1; --surface:#ffffff; --surface2:#f4f8f6; --ink:#17251f; --muted:#5a6e64;
+        --line:#d7e2dc; --accent:#0c7a5c; --accent-ink:#ffffff; --accent-soft:#dff0e9;
+        --amber:#b45309; --rust:#c2410c; --chart1:#0c7a5c; --chart2:#2a9d8f; --chart3:#e9c46a;
+        --grid:#dde7e1; --chip:#e7efea; --chip-on:#0c7a5c; --shadow:0 1px 3px rgba(18,40,32,.08);
+        --tip-bg:#122019; --tip-ink:#eef6f2;
+      }
+      @media (prefers-color-scheme: dark){
+        :root{
+          --bg:#0d1512; --surface:#16211c; --surface2:#1a2821; --ink:#e7f0eb; --muted:#9db4a8;
+          --line:#2a3d34; --accent:#2fbf9b; --accent-ink:#0b1712; --accent-soft:#173a2f;
+          --amber:#f0b35e; --rust:#fb923c; --chart1:#2fbf9b; --chart2:#4cc3b4; --chart3:#e9c46a;
+          --grid:#24362d; --chip:#1d2d26; --chip-on:#2fbf9b; --shadow:0 1px 3px rgba(0,0,0,.4);
+          --tip-bg:#eef6f2; --tip-ink:#122019;
+        }
+      }
+      *{box-sizing:border-box}
+      html{scroll-behavior:smooth}
+      body{margin:0;background:var(--bg);color:var(--ink);font-family:"Noto Sans TC",system-ui,-apple-system,"PingFang TC","Microsoft JhengHei",sans-serif;font-size:15px;line-height:1.65}
+      .wrap{max-width:1180px;margin:0 auto;padding:28px 18px 56px}
+      h1,h2,h3{font-family:"Noto Serif TC","Noto Sans TC",serif;line-height:1.3;margin:0}
+      a{color:var(--accent)}
+      /* header */
+      .src-line{font-size:13px;color:var(--muted);letter-spacing:.02em}
+      .src-line b{color:var(--ink)}
+      .head{margin:6px 0 4px;display:flex;flex-wrap:wrap;align-items:baseline;gap:10px 16px}
+      h1{font-size:clamp(26px,4.5vw,40px);font-weight:900}
+      .snap{display:inline-block;background:var(--accent-soft);color:var(--accent);font-weight:700;font-size:13px;border-radius:999px;padding:4px 12px}
+      .lede{color:var(--muted);max-width:72ch;margin:6px 0 0}
+      /* insights */
+      .insights{display:grid;grid-template-columns:repeat(4,1fr);gap:12px;margin:20px 0 4px}
+      .insight{background:var(--surface);border:1px solid var(--line);border-top:3px solid var(--accent);border-radius:10px;padding:14px 16px;box-shadow:var(--shadow)}
+      .insight:nth-child(2){border-top-color:var(--amber)}
+      .insight:nth-child(3){border-top-color:var(--chart2)}
+      .insight:nth-child(4){border-top-color:var(--rust)}
+      .insight h3{font-size:15px;margin-bottom:4px}
+      .insight p{margin:0;font-size:13.5px;color:var(--muted)}
+      .insight p b{color:var(--ink)}
+      /* KPI */
+      .kpis{display:grid;grid-template-columns:repeat(5,1fr);gap:12px;margin:18px 0}
+      .kpi{background:var(--surface);border:1px solid var(--line);border-radius:12px;padding:16px;box-shadow:var(--shadow)}
+      .kpi .lab{font-size:13px;color:var(--muted);font-weight:500}
+      .kpi .val{font-size:clamp(22px,3vw,30px);font-weight:900;font-variant-numeric:tabular-nums;line-height:1.25;margin-top:2px}
+      .kpi .sub{font-size:12px;color:var(--muted)}
+      /* filters */
+      .filters{background:var(--surface);border:1px solid var(--line);border-radius:14px;padding:18px;box-shadow:var(--shadow);position:sticky;top:10px;z-index:30}
+      .filters h2{font-size:17px;margin-bottom:10px}
+      .fgrid{display:grid;grid-template-columns:1.35fr 1fr 1.2fr .8fr;gap:16px 22px}
+      .fgroup .flab{font-size:13px;font-weight:700;margin-bottom:7px;display:block}
+      .chips{display:flex;flex-wrap:wrap;gap:7px}
+      .chip{display:inline-flex;align-items:center;min-height:38px;padding:5px 14px;border-radius:999px;background:var(--chip);color:var(--muted);font:inherit;font-size:13.5px;font-weight:500;border:1px solid transparent;cursor:pointer}
+      .chip[aria-pressed="true"]{background:var(--chip-on);color:var(--accent-ink);font-weight:700}
+      .chip:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+      .txtin,.selin{width:100%;border:1px solid var(--line);border-radius:9px;background:var(--surface2);color:var(--ink);padding:7px 11px;font:inherit;font-size:14px;min-height:38px}
+      .range-row{display:flex;align-items:center;gap:10px}
+      .range-row input[type=range]{flex:1;accent-color:var(--accent);min-height:36px}
+      .range-val{font-variant-numeric:tabular-nums;font-size:13px;color:var(--muted);white-space:nowrap;min-width:118px}
+      .switch{display:inline-flex;align-items:center;gap:9px;cursor:pointer;min-height:38px;padding:4px 2px}
+      .switch input{width:20px;height:20px;accent-color:var(--accent);cursor:pointer}
+      .f-actions{display:flex;flex-wrap:wrap;gap:10px;align-items:center;margin-top:14px;border-top:1px dashed var(--line);padding-top:13px}
+      .btn{border:1px solid var(--line);background:var(--surface2);color:var(--ink);border-radius:9px;padding:7px 16px;font:inherit;font-size:14px;font-weight:700;cursor:pointer;min-height:38px}
+      .btn:hover{border-color:var(--accent);color:var(--accent)}
+      .btn.primary{background:var(--accent);color:var(--accent-ink);border-color:var(--accent)}
+      .btn.primary:hover{color:var(--accent-ink);opacity:.9}
+      .f-count{margin-left:auto;font-size:13.5px;color:var(--muted)}
+      .f-count b{color:var(--ink);font-size:15px}
+      /* sections */
+      section{margin-top:34px}
+      .sec-head{display:flex;flex-wrap:wrap;align-items:baseline;gap:8px 14px;margin-bottom:6px}
+      .sec-head h2{font-size:clamp(20px,3vw,26px);font-weight:900}
+      .sec-head .no{font-family:"Noto Serif TC",serif;color:var(--accent);font-weight:900;font-size:15px}
+      .sec-note{color:var(--muted);font-size:13.5px;max-width:78ch;margin:0 0 14px}
+      .grid2{display:grid;grid-template-columns:1fr 1fr;gap:14px}
+      .grid21{display:grid;grid-template-columns:1.5fr 1fr;gap:14px}
+      .card{background:var(--surface);border:1px solid var(--line);border-radius:14px;padding:18px;box-shadow:var(--shadow);min-width:0}
+      .card h3{font-size:16px;margin-bottom:2px}
+      .card .csub{font-size:12.5px;color:var(--muted);margin:0 0 10px}
+      .card svg{width:100%;height:auto;display:block}
+      .bar{fill:var(--chart1)}
+      .bar2{fill:var(--chart2)}
+      .barA{fill:var(--amber)}
+      .bar:hover,.bar2:hover,.barA:hover{opacity:.75}
+      .pt{fill:var(--chart1);opacity:.62;cursor:pointer}
+      .pt:hover{opacity:1;stroke:var(--ink);stroke-width:1}
+      .axis{font-size:11px;fill:var(--muted);font-family:"Noto Sans TC",sans-serif}
+      .gl{stroke:var(--grid);stroke-width:1}
+      .medline{stroke:var(--rust);stroke-width:2.5;fill:none}
+      .meddot{fill:var(--rust)}
+      .note{font-size:12.5px;color:var(--muted);background:var(--surface2);border-radius:8px;padding:9px 12px;margin-top:12px}
+      .note b{color:var(--ink)}
+      /* tables */
+      .tblwrap{overflow-x:auto;border:1px solid var(--line);border-radius:12px;background:var(--surface)}
+      table{border-collapse:collapse;width:100%;font-size:13.5px;font-variant-numeric:tabular-nums}
+      th,td{padding:8px 12px;text-align:right;white-space:nowrap}
+      th:first-child,td:first-child{text-align:left}
+      thead th{background:var(--surface2);color:var(--ink);font-weight:700;border-bottom:2px solid var(--line);position:sticky;top:0}
+      tbody tr{border-bottom:1px solid var(--line)}
+      tbody tr:last-child{border-bottom:none}
+      tbody tr:hover{background:var(--surface2)}
+      .tblwrap th:first-child,.tblwrap td:first-child{position:sticky;left:0;background:var(--surface);z-index:1}
+      .tblwrap thead th:first-child{background:var(--surface2);z-index:3}
+      .miss{color:var(--muted)}
+      /* detail table */
+      #detailTable th{cursor:pointer;user-select:none}
+      #detailTable th:hover{color:var(--accent)}
+      #detailTable th .arr{font-size:10px;color:var(--accent)}
+      #detailTable td.title-cell{white-space:normal;min-width:220px;text-align:left}
+      .yt{font-weight:700;text-decoration:none}
+      .yt:hover{text-decoration:underline}
+      .qtag{display:inline-block;font-size:11px;background:var(--accent-soft);color:var(--accent);border-radius:5px;padding:0 6px;margin-left:6px;font-weight:700;vertical-align:1px}
+      /* heatmap */
+      .hm{display:grid;gap:3px;margin-top:6px}
+      .hm .cell{border-radius:6px;padding:9px 4px;text-align:center;font-size:13px;font-weight:700;font-variant-numeric:tabular-nums;cursor:default;min-height:38px;display:flex;align-items:center;justify-content:center}
+      .hm .hcell{background:transparent;font-size:12.5px;color:var(--muted);font-weight:700;min-height:0;padding:4px}
+      .hm-legend{display:flex;align-items:center;gap:8px;font-size:12px;color:var(--muted);margin-top:10px}
+      .hm-grad{flex:1;height:10px;border-radius:5px;background:linear-gradient(90deg,#c2410c,#f3e2d8,#e2efea,#0c7a5c)}
+      /* tooltip */
+      #tip{position:fixed;z-index:99;pointer-events:none;background:var(--tip-bg);color:var(--tip-ink);border-radius:9px;padding:9px 12px;font-size:12.5px;line-height:1.55;max-width:min(320px,86vw);box-shadow:0 6px 22px rgba(0,0,0,.28);opacity:0;transition:opacity .12s}
+      #tip .tt{font-weight:700;font-size:13px;margin-bottom:2px}
+      #tip .tr{display:flex;justify-content:space-between;gap:14px}
+      #tip .tr span:first-child{opacity:.75}
+      footer{margin-top:44px;border-top:1px solid var(--line);padding-top:16px;color:var(--muted);font-size:13px}
+      footer b{color:var(--ink)}
+      .empty{padding:34px 10px;text-align:center;color:var(--muted)}
+      @media (max-width:960px){
+        .insights{grid-template-columns:1fr 1fr}
+        .kpis{grid-template-columns:repeat(3,1fr)}
+        .fgrid{grid-template-columns:1fr 1fr}
+        .grid2,.grid21{grid-template-columns:1fr}
+        .filters{position:static}
+      }
+      @media (max-width:560px){
+        .insights{grid-template-columns:1fr}
+        .kpis{grid-template-columns:1fr 1fr}
+        .fgrid{grid-template-columns:1fr}
+        .wrap{padding:20px 12px 48px}
+        .f-count{margin-left:0;width:100%}
+      }
+      @media (prefers-reduced-motion: reduce){
+        html{scroll-behavior:auto}
+        #tip{transition:none}
+      }
+    </style>
+      <meta name="description" content="英語兔（@yingyutu）152 支影片數據 EDA 儀表板：觀看、按讚、時長與標題型態互動分析。" />
+    <meta name="theme-color" content="#0c7a5c" />
+    <link rel="manifest" href="manifest.webmanifest" />
+    <link rel="icon" href="icon.svg" type="image/svg+xml" />
+    <link rel="apple-touch-icon" href="icon.svg" />
+    <meta name="mobile-web-app-capable" content="yes" />
+    <meta name="apple-mobile-web-app-capable" content="yes" />
+    <meta name="apple-mobile-web-app-status-bar-style" content="default" />
+    <meta name="apple-mobile-web-app-title" content="英語兔儀表板" />
+  </head>
+  <body>
+    <div class="wrap">
+      <p class="src-line">YouTube 頻道 <b>英語兔 @yingyutu</b> ・「影片」分頁公開長影片（不含 Shorts 與直播）</p>
+      <div class="head">
+        <h1>英語兔影片數據儀表板</h1>
+        <span class="snap">資料快照：2026-12-10</span>
+      </div>
+      <p class="lede">探索性數據分析（EDA）：從分布、趨勢與變數關係三個角度，檢視 152 支影片的觀看、按讚、留言、時長與標題型態。下方所有圖表與 KPI 都會隨篩選即時重算；洞察摘要則是完整 152 支資料的觀察。</p>
+
+      <div class="insights" aria-label="完整資料洞察摘要">
+        <div class="insight">
+          <h3>觀看高度集中在頭部</h3>
+          <p>前 2 支影片占總觀看 <b>41.4%</b>，前 15 支占 <b>73.1%</b>；整體平均 81,795 次遠高於中位數，呈典型右偏長尾分布。</p>
+        </div>
+        <div class="insight">
+          <h3>2020 世代占近七成觀看</h3>
+          <p>2020 年發布的 27 支影片累積 <b>8,332,790 次（67.0%）</b>觀看。舊片累積時間長，新片觀看低不能直接解讀為表現差。</p>
+        </div>
+        <div class="insight">
+          <h3>長片與觀看呈中度正相關</h3>
+          <p>時長–觀看 Spearman ρ ≈ <b>0.60</b>；20 分鐘以上影片觀看中位數 257,804，是 3 分鐘以下（11,753）的約 22 倍，但長片多為早期系統課，世代與題材是干擾因子。</p>
+        </div>
+        <div class="insight">
+          <h3>問句標題占 48%，中位觀看較低</h3>
+          <p>問句標題觀看中位數 <b>10,644</b>，非問句為 <b>29,771</b>。問句多為近年短片、非問句多為早期長課，差異主要來自世代與題材，不能解讀為問句標題效果較差。</p>
+        </div>
+      </div>
+
+      <div class="kpis" aria-label="關鍵指標">
+        <div class="kpi"><div class="lab">影片數（篩選後）</div><div class="val" id="kCount">–</div><div class="sub">全部共 152 支</div></div>
+        <div class="kpi"><div class="lab">總觀看次數</div><div class="val" id="kViews">–</div><div class="sub">完整資料 12,432,774 次</div></div>
+        <div class="kpi"><div class="lab">觀看中位數</div><div class="val" id="kMedViews">–</div><div class="sub">完整資料 19,684.5 次</div></div>
+        <div class="kpi"><div class="lab">按讚率中位數</div><div class="val" id="kMedRate">–</div><div class="sub">讚數 ÷ 觀看，完整資料 3.25%</div></div>
+        <div class="kpi"><div class="lab">問句標題占比</div><div class="val" id="kQPct">–</div><div class="sub">標題含「？」或「?」，完整資料 48.0%</div></div>
+      </div>
+
+      <div class="filters" aria-label="篩選條件">
+        <h2>資料與篩選</h2>
+        <div class="fgrid">
+          <div class="fgroup">
+            <span class="flab" id="yrLab">發布年份（可複選）</span>
+            <div class="chips" id="yearChips" role="group" aria-labelledby="yrLab"></div>
+          </div>
+          <div class="fgroup">
+            <label class="flab" for="kw">標題關鍵字</label>
+            <input class="txtin" id="kw" type="search" placeholder="例如：語法、發音、小王子…" autocomplete="off" />
+          </div>
+          <div class="fgroup">
+            <span class="flab">影片時長範圍（分鐘）</span>
+            <div class="range-row">
+              <input type="range" id="durMin" min="0" max="116" step="1" value="0" aria-label="時長下限（分鐘）" />
+              <input type="range" id="durMax" min="0" max="116" step="1" value="116" aria-label="時長上限（分鐘）" />
+            </div>
+            <div class="range-val" id="durVal">0 分鐘 – 不限</div>
+          </div>
+          <div class="fgroup">
+            <label class="flab" for="minViews">最低觀看次數</label>
+            <select class="selin" id="minViews">
+              <option value="0">不限</option>
+              <option value="1000">≥ 1,000</option>
+              <option value="10000">≥ 10,000</option>
+              <option value="50000">≥ 50,000</option>
+              <option value="100000">≥ 100,000</option>
+              <option value="500000">≥ 500,000</option>
+              <option value="1000000">≥ 1,000,000</option>
+            </select>
+            <label class="switch"><input type="checkbox" id="qOnly" /> 只看問句標題</label>
+          </div>
+        </div>
+        <div class="f-actions">
+          <button class="btn" id="resetBtn" type="button">重置篩選</button>
+          <button class="btn primary" id="dlBtn" type="button">下載篩選結果 CSV</button>
+          <span class="f-count" id="fCount"></span>
+        </div>
+      </div>
+
+      <section aria-labelledby="s1">
+        <div class="sec-head"><span class="no">01</span><h2 id="s1">EDA 總覽</h2></div>
+        <p class="sec-note">先看分布形狀：觀看次數高度右偏，少數爆款拉高平均，因此本頁以中位數為主要比較基準；log10 尺度則能把長尾壓縮到可讀範圍。</p>
+        <div class="grid2">
+          <div class="card">
+            <h3>觀看次數分布</h3>
+            <p class="csub">依觀看區間分組的影片支數（線性尺度）</p>
+            <div id="chViewsHist"></div>
+          </div>
+          <div class="card">
+            <h3>log₁₀ 觀看分布</h3>
+            <p class="csub">橫軸為 log₁₀（觀看次數），每格寬 0.3；形狀接近鐘形，顯示觀看約為對數常態分布</p>
+            <div id="chLogHist"></div>
+          </div>
+        </div>
+        <div class="grid21" style="margin-top:14px">
+          <div class="card">
+            <h3>觀看 Top 15</h3>
+            <p class="csub">依篩選後資料排序；將滑鼠移到長條上可看完整標題與數值</p>
+            <div id="chTop15"></div>
+          </div>
+          <div class="card">
+            <h3>時長區間比較</h3>
+            <p class="csub">各時長區間的支數與觀看中位數</p>
+            <div id="chDurBucket"></div>
+          </div>
+        </div>
+        <div class="card" style="margin-top:14px">
+          <h3>敘述統計</h3>
+          <p class="csub">依目前篩選計算；缺失值不填補、不以 0 代替，缺失筆數單獨列出（完整資料缺失：發布日期 1 筆、讚數 1 筆、留言 4 筆）</p>
+          <div class="tblwrap"><table id="statsTable">
+            <thead><tr><th>變數</th><th>有效 n</th><th>缺失</th><th>平均</th><th>中位數</th><th>標準差</th><th>最小</th><th>Q1</th><th>Q3</th><th>最大</th></tr></thead>
+            <tbody></tbody>
+          </table></div>
+        </div>
+      </section>
+
+      <section aria-labelledby="s2">
+        <div class="sec-head"><span class="no">02</span><h2 id="s2">趨勢：發布世代</h2></div>
+        <p class="sec-note">這裡的「趨勢」是發布世代（cohort）比較，不是流量時間序列：每支影片只有快照當下的累積觀看，沒有逐月流量資料。</p>
+        <div class="grid2">
+          <div class="card">
+            <h3>逐年發布支數與觀看中位數</h3>
+            <p class="csub">長條＝該年發布支數；紅線＝該年影片的觀看中位數（右軸）</p>
+            <div id="chYearly"></div>
+          </div>
+          <div class="card">
+            <h3>逐月發布世代累積觀看</h3>
+            <p class="csub">長條＝該月發布影片截至 2026-12-10 快照的觀看總和</p>
+            <div id="chMonthly"></div>
+            <p class="note"><b>讀法提醒：</b>這不是「該月的流量」。2020-08 的高峰來自當月發布的語法體系與時態長片持續累積至今；越新的世代累積時間越短，總和自然越低。</p>
+          </div>
+        </div>
+      </section>
+
+      <section aria-labelledby="s3">
+        <div class="sec-head"><span class="no">03</span><h2 id="s3">互動關係</h2></div>
+        <p class="sec-note">散佈圖與 Spearman 等級相關用來描述變數間的單調關係。<b>相關不代表因果</b>：舊片累積時間較長，發布世代、題材與演算法曝光都會同時影響觀看、讚數與留言。</p>
+        <div class="grid2">
+          <div class="card">
+            <h3>時長 vs 觀看（log–log）</h3>
+            <p class="csub">雙軸皆為 log₁₀ 尺度；點大小＝讚數。移到點上可看該支影片</p>
+            <div id="chScatter1"></div>
+          </div>
+          <div class="card">
+            <h3>觀看 vs 按讚率</h3>
+            <p class="csub">橫軸 log₁₀（觀看），縱軸按讚率（讚數 ÷ 觀看）；缺讚數的影片不繪入</p>
+            <div id="chScatter2"></div>
+          </div>
+        </div>
+        <div class="card" style="margin-top:14px">
+          <h3>Spearman 相關熱圖</h3>
+          <p class="csub">依目前篩選、成對完整資料計算 ρ（−1 ～ +1）。完整資料參考值：觀看–讚數 0.96、讚數–留言 0.87、觀看–留言 0.83、時長–觀看 0.60、觀看–按讚率 −0.16</p>
+          <div id="chHeat"></div>
+          <div class="hm-legend"><span>−1</span><div class="hm-grad"></div><span>+1</span><span style="margin-left:8px">綠＝正相關，橘紅＝負相關，顏色越深相關越強</span></div>
+          <p class="note"><b>解讀：</b>觀看與讚數、留言高度相關，多半只是「看的人多、互動總量就多」的規模效應；按讚率與觀看接近零相關，表示爆款並沒有系統性地更高或更低的按讚率。</p>
+        </div>
+      </section>
+
+      <section aria-labelledby="s4">
+        <div class="sec-head"><span class="no">04</span><h2 id="s4">影片明細</h2></div>
+        <p class="sec-note">點擊欄位標題可排序。缺失值以「—」標示，代表原始資料未取得，未以 0 或推估值填補。標題後的「問句」標籤表示標題含問號。</p>
+        <div class="tblwrap" style="max-height:640px;overflow-y:auto">
+          <table id="detailTable">
+            <thead><tr>
+              <th data-k="d">發布日期</th>
+              <th data-k="t" style="text-align:left">標題</th>
+              <th data-k="dur">時長</th>
+              <th data-k="v">觀看</th>
+              <th data-k="l">讚數</th>
+              <th data-k="c">留言</th>
+              <th data-k="rate">按讚率</th>
+              <th>連結</th>
+            </tr></thead>
+            <tbody></tbody>
+          </table>
+        </div>
+      </section>
+
+      <footer>
+        <p><b>資料來源：</b>YouTube 頻道「英語兔 @yingyutu」「影片」分頁公開長影片清單（不含 Shorts 與直播），快照日期 <b>2026-12-10</b>，共 152 支。觀看、讚數、留言皆為快照當下的累積值，之後不會自動更新。</p>
+        <p><b>缺失值處理：</b>發布日期缺 1 筆、讚數缺 1 筆、留言缺 4 筆（同一支年齡限制影片三欄皆缺，另有 3 支缺留言）。所有統計皆排除缺失值逐項計算，不補值、不填 0；該支無日期影片不計入年份與趨勢分析，但計入總支數與觀看統計。</p>
+        <p><b>方法：</b>本頁為探索性數據分析（EDA）——分布直方圖、log 轉換、敘述統計、世代彙總、散佈圖與 Spearman 等級相關，全部於瀏覽器端依篩選即時計算。</p>
+      </footer>
+    </div>
+    <div id="tip" role="tooltip"></div>
+
+    <script src="data:application/javascript;base64,d2luZG93Ll9fVl9fPVtbIlEwakpfRVNDQkNnIiwi5Yir5YaN6K+04oCc5oiR6KaB5a2m5aW96Iux6K+t4oCd5LqG77yBIiwiMjAyNi0xMi0wNSIsMTU4LDI3ODgsNDUsMV0sWyJqeDYwNXk2RHlRdyIsIkdUQSDliLDlupXllaXmhI/mgJ3vvJ8iLCIyMDI2LTExLTIwIiwxMjUsMzY1Niw2MCw0XSxbIlFVMGpLTGxCUkl3IiwiQVBFQyDlhajnp7DmmK/llaXvvJ/liLDlupXllaXmhI/mgJ3vvJ8iLCIyMDI2LTExLTE5Iiw5MCwxMjkzLDI4LDJdLFsiQjBZdktBSUdTN0UiLCLoi7HkvJ/ovr7mjaJDRU/vvIzmiJHnmoTmnLrkvJrmnaXkuobvvIEiLCIyMDI2LTExLTEzIiwxNzAsMjQ0NCw1Myw1XSxbImJZSE5mcEd4NW5VIiwi6Iux5paH5q2M55qE6L+Z5Lqb5qCH6K6w77yM6YO95ZWl5oSP5oCd77yfRe+8jGZlYXQu77yMUmVtaXjvvIxSZW1hc3RlcmVk4oCm4oCmIiwiMjAyNi0xMS0wMiIsMzAzLDE4MDEsNDIsMl0sWyJMa1R5NDc1R2RwZyIsIuS4uuS7gOS5iOS9oOaAu+aYr+ivu+S4jeWujOS4gOacrOiLseaWh+WOn+eJiOS5pu+8nyIsIjIwMjYtMDktMjUiLDMzOSwxMDUyNSwxMjEsMTVdLFsiUHo0VW5kbGhhVTAiLCLoi7nmnpzmipjlj6DmiYvmnLrkuLrllaXlj6sgRHVv77yfIiwiMjAyNi0wOS0xMCIsMjE0LDIyNjE2LDMxNSwyOF0sWyJ3UE1vb0NqWWJ1dyIsIuacgOa1qua8q+eahOKAnOW8uuivjeWkuueQhuKAneWSjOKAnOe0ouWQu+aUu+eVpeKAne+8gSIsIjIwMjYtMDktMDMiLDM2NywyODIyLDUxLDNdLFsiLWZpcld2VDdHWkEiLCI25Liq5p2l6Ieq44CK5aWl5b636LWb44CL55qE5b+F5aSH6Iux6K+t5Y2V6K+N77yI5L2g6K6k6K+G5Yeg5Liq77yf77yJIiwiMjAyNi0wOC0yNSIsNDc0LDM2ODUsNzgsNF0sWyIyekRNR0JxNlpwcyIsIuS4reWbveS6uuecvOe6ou+8jOWkluWbveS6uuecvOe7v++8nyIsIjIwMjYtMDgtMTIiLDE3Miw5NjEsMzYsOF0sWyJMYm5pY1BoQmlUUSIsImZvb3RiYWxsID0gc29jY2Vy77yf6YKjIHNvY2NlciDmgI7kuYjmnaXnmoTvvJ/vvIjkuI3mmK/nvo7lm73kurrlj5HmmI7nmoTor43vvIkiLCIyMDI2LTA3LTEwIiwyNDIsMjY3Nyw4NiwxXSxbImZkWDBRRWZxTlVjIiwi55yL5a2X5bmV56eS5oeC77yM5YWz5a2X5bmV5YWo57OK77yf6Zeu6aKY5Ye65Zyo6L+Z6YeM4oCm4oCmIiwiMjAyNi0wNi0xMSIsMTYwLDEwODc0LDMzMywzMF0sWyJSVUZqYkRuU0tMUSIsIuS4uuS7gOS5iOKAnOW4iOiMg+Wkp+WtpuKAneaYr25vcm1hbCB1bml2ZXJzaXR577yfIiwiMjAyNi0wNS0yNSIsOTMsMjYwOTcsNTI5LDQxXSxbIjB5a3FjYmRpMDdjIiwiY292ZXIg5ZKMIGdhcmFnZSDmnInku4DkuYjlhbPns7vvvJ8iLCIyMDI2LTA1LTE1IiwxMzQsMTU3OSw1OCxudWxsXSxbInltYS11NzJwaFowIiwi6Iu55p6c6LWU57uZ55So5oi3MTjkur/vvIzmr4/kurrog73mi7/lpJrlsJHvvJ8iLCIyMDI2LTA1LTA5IiwzMDksMjQ4NSw5Miw2XSxbIl9iZE1vemVBT0NRIiwi5Li65LuA5LmI4oCc5biC5Lit5b+D4oCd5pivZG93bnRvd27vvJ91cHRvd27lkaLvvJ8iLCIyMDI2LTA1LTA1Iiw4OCw1MDE1LDE0MCw1XSxbInZwR2xsaHZ1SDVBIiwiY2FyIOWSjCBob3JzZSDmnInku4DkuYjlhbPns7vvvJ8iLCIyMDI2LTA0LTI1IiwxNjAsMTc4Niw2MCwzXSxbIjdSOUgtRVg2Y25JIiwi5YaN5qyh5pS56Imv6Iux6K+t77ya6L+Z6IO96KGM5ZCX77yfIiwiMjAyNi0wNC0xNSIsMTQ4LDE0NDksNTIsN10sWyJDVVEtenk3Y3JrRSIsIuaUueiJr+eJiOiLseivreadpeS6hu+8geaYr+S4jeaYr+avlOWOn+adpeWlveWtpiAxMCDlgI3vvJ8iLCIyMDI2LTA0LTA5Iiw3MzYsNzc3NiwyMDgsMzVdLFsieEdOTDNwb2NXY1kiLCLlhajnvZHpg73lnKjor7TnmoR0b2tlbu+8jOWIsOW6leaYr+WVpe+8n+WSi+e/u+ivke+8nyIsIjIwMjYtMDQtMDIiLDE5NCw0MDQyLDEzNSwxNF0sWyIyWEtPY3BEeHctSSIsIuaKiiBPcGVuQ2xhdyDnv7vor5HmiJDigJzlsI/pvpnomb7igJ3nmoTvvIzlh7rmnaXmjKjmiZPvvIEiLCIyMDI2LTAzLTExIiwxOTYsNDg1NiwxNjEsMTFdLFsiMUZnRnNIMm8tRWciLCJhIGxvdCBvZiDph4znmoQgbG90IOS4uuWVpeacieKAnOWRvei/kOKAneeahOaEj+aAne+8nyIsIjIwMjYtMDMtMDYiLDE1NSwxNTg5LDU2LDZdLFsid0podFQ5Q0U1VFUiLCLml6LnhLbmnInigJzml6fph5HlsbHigJ3vvIzpgqPigJzmlrDph5HlsbHigJ3lnKjlk6rph4zvvJ8iLCIyMDI2LTAyLTI4IiwxNzgsMjE5MSw2NSwxMF0sWyJuY3Z2b015Z21ESSIsImV4dHJhb3JkaW5hcmlseSDlpb3pmr7or7vvvIHkvaDog73or7vlh4blkJfvvJ8iLCIyMDI2LTAyLTIxIiwxNzAsMTkzNSw3OCw1XSxbImIzclhNUndLclpnIiwi5LiW5LiK5pyA5aW955qE5ZCN5a2X77yaUGhpbGlw77yI5LiN5o6l5Y+X5Y+N6amz77yB77yJIiwiMjAyNi0wMi0xNCIsMjMyLDY4MTcsMjYyLDI1XSxbIjJoYXJON3NoNUh3Iiwi5Li65LuA5LmIIHNlY29uZCDljbPmmK/igJznp5LigJ3vvIzlj4jmmK/igJznrKzkuozigJ3vvIzov5jmnInigJzmlK/mjIHigJznmoTmhI/mgJ3vvJ8iLCIyMDI2LTAyLTExIiwxNDcsMTk2OTIsNjQ0LDQwXSxbIlhVV0FUYXp1YlEwIiwiZnVsbCBmb29sIGZhbGwgZm91bCDkvaDog73or7vlh4blkJfvvJ8iLCIyMDI2LTAxLTIwIiwxNjEsMTc4OCw3MSw0XSxbIjA2Sjg3bklNdk5rIiwi6K+t5rOV6Zm36Zix6aKYICMxMiB+ICMxNiIsIjIwMjYtMDEtMTAiLDIyNiwxMzU0LDY0LDZdLFsiQ0dvNFNHZWlybjgiLCJjb3Jwb3JhdGUgIGNvb3BlcmF0ZSDkvaDkvJror7vmt7flkJfvvJ8iLCIyMDI2LTAxLTA1IiwxMDAsMTM0OCw1MCwxXSxbIm5ZNnZic20wSTh3Iiwi44CKQmFkIEd1eeOAi++8muWdj+S6uueahOWFseaAp+aYr+S7gOS5iO+8nyIsIjIwMjUtMTItMjUiLDMwMCwxMjg3LDM1LDNdLFsiN05ocHFvS3dwcUEiLCJUeWdlcuOAiuiAgeiZjuOAiyIsIjIwMjUtMTItMjAiLDI4NSwxMTI5LDM2LG51bGxdLFsicGREUnJfaTQ0aXciLCLov5nlj6XliLfniIblsY/nmoTigJzoi7Hor63lkI3oqIDigJ3lsYXnhLbmnInor63ms5XplJnor6/vvJ8iLCIyMDI1LTEyLTExIiwxNzksMTEzMywzMCw1XSxbImpiQVJnQ3IteXMwIiwid2lsbCB3ZWxsIHdoaWxlIOS9oOWSi+ivu+S4gOS4quagt++8nyIsIjIwMjUtMTItMDUiLDEzMiwxNTE2LDQzLDJdLFsieHczQU5PWXJMcHciLCLigJzmr43kurLku4rlpKnmrbvkuobjgILmiJbogIXmmK/mmKjlpKnvvIzmiJHkuI3noa7lrprjgILigJ0iLCIyMDI1LTExLTIwIiwzOTgsMTU5Myw3MiwxXSxbImE4cE5sajhFaFRzIiwiZWNvbm9taWMg5ZKMIGVjb25vbWljYWwg5pyJ5ZWl5Yy65Yir77yfIiwiMjAyNS0xMS0xOCIsODAsMTE0OSw2MSwyXSxbIktOX04tYWJTNjNnIiwid2FzIOWIsOW6leWSi+ivu++8ny93yZJ6IHfJkcuQeiB3yox6IHfJmXov77yfIiwiMjAyNS0xMS0wNSIsOTksMTc5MCw1OSwzXSxbInY5TTE4R203cGJNIiwiSSBzYXcgaGVyIGR1Y2sg6L+Z6K+d5ZWl5oSP5oCd77yfIiwiMjAyNS0xMC0yNSIsMzM4LDg5MTYsMjQxLDMwXSxbIlFna0JvbEMwQXpVIiwiYnVz5piv5ZOq5Liq6K+N55qE57yp5YaZ77yfIiwiMjAyNS0wOS0xNCIsMTQ2LDEyNjMyLDMyMCw0MV0sWyJCMG5LLTJaOHJsUSIsIui/meS6m+iLseaWh+WNleivjeWxheeEtuadpeiHquS4reaWh++8n++8gSIsIjIwMjUtMDItMDQiLDE3MywxNzI1MSw1MzYsMTUyXSxbImE5R1ZZR0VNSmZRIiwi6Iux6K+t5Y+R6Z+z56eY6K+AIiwiMjAyNC0xMi0yOCIsMzE2LDEyODQyLDUzMSw2MF0sWyJBZDV6MTV6Zzd4cyIsIuiHquS7juWtpuS6huKAnOato+Wul+S8puaVpuWPo+mfs+KAne+8jOS7luS7rOmDveivtOaIkeWcn+WIsOaOiea4o+KApuKApiIsIjIwMjQtMDctMTEiLDczOSwyNTY3OCw4OTIsMTQzXSxbIjlrc2ZlT2VNNnY0Iiwi5oiR6Lef5bCP5LiR5a2m6Iux6K+t77yM5beu54K55oqK6ICB5biI5ZCT5Ye65b+D6ISP55eF77yBIiwiMjAyNC0wMy0wNCIsMTAzMCw4ODgyNiwzNjMyLDU2XSxbImRLT1V0NjdCbUxVIiwi55So6Iux6K+t6K+75YWD57Sg5ZGo5pyf6KGo77yM5YyW5a2m6ICB5biI55u05ZG85YaF6KGM77yBIiwiMjAyNC0wMS0yNyIsMTYzLDE4NDQxLDM2MCwzMV0sWyJPQkx5OUllejl4YyIsIuiLseivreiHqueEtuaLvOivu+aegeeugOaVmeeoi++8iOWFjei0ueOAgeeugOa0geOAgemrmOaViCB8IOWNiuWwj+aXtuWGheaJk+eJouWfuuehgO+8iSIsIjIwMjMtMTAtMDIiLDE2ODksMzU5MjIzLDkyMTksMjQ3XSxbInc1R0JPOVlhQnBZIiwi6Iux6K+t4oCc6K+t5oSf4oCd5Yiw5bqV5piv5ZWl77yf5aaC5L2V5Z+55YW777yfIiwiMjAyMy0wOS0yMSIsNzMzLDE0NzI0LDYwMCw1Nl0sWyJjbWlReUZrdVRIQSIsIui/meagt+WBmu+8jOS9oOWwseiDveWFu+aIkOKAnOiLseivreaAnee7tOKAne+8gSIsIjIwMjMtMDktMDkiLDc2OSwyMTY3MCw3NjYsMjhdLFsicnpHSV9jUXZ3NkkiLCLku4DkuYjmmK/igJzoi7Hor63mgJ3nu7TigJ3vvJ/kvaDog73lgZrliLDlkJfvvJ8iLCIyMDIzLTA4LTI4IiwzNDksMjYyMzgsNzQ3LDU3XSxbIm0wZkxETW53R3FzIiwi5aSn6IOG5byA5Y+j6K+06Iux6K+t55yf55qE5aW95ZCX77yfIiwiMjAyMy0wNy0wOSIsNDg5LDE2NTE0LDU2Miw1N10sWyI1UGptclZPQzJXNCIsIuWmguS9leaJjeiDveWtpuWlveiLseivre+8n1wi5LqM6K+t5Lmg5b6XXCLkuobop6PkuIDkuIvvvIEiLCIyMDIzLTA2LTI4Iiw0NjgsMTg5MDAsNTY3LDU0XSxbInhHcE53dlplV2FBIiwi6Iux6K+t5Y2V6K+N6K6w5LiN5L2P77yf4oCc6K+N57Sg5Y+Y5L2T4oCd5LqG6Kej5LiA5LiL77yBIiwiMjAyMy0wNi0wNSIsNDgzLDczNTUsMjcwLDI4XSxbIjI1RnFjcy1GNDVJIiwic2hpdDog6Iux6K+t5pyA5Y2a5aSn57K+5rex55qE6K+NKOS5i+S4gCkiLCIyMDIzLTA1LTA0IiwyNDEsNjMyNSw0MzYsMjZdLFsiWjVaNnFMWGpGcHMiLCLoi7Hor63lrZfmr43lsYXnhLbmmK/ov5nkuYjmnaXnmoTvvJ8iLCIyMDIzLTA0LTI5Iiw0NzIsOTYxOCwzMjYsMzJdLFsic2hJeHR3OGxfdGciLCLov5nkupvmhI/lpKfliKnlkI3niYzliLDlupXmgI7kuYjor7s/IiwiMjAyMy0wNC0wOCIsODEsMjY5NCwxMDgsNV0sWyJuaXo2SExoOWlITSIsIui/meS6m+W+t+WbveWQjeeJjOWIsOW6leaAjuS5iOivuz8iLCIyMDIzLTAzLTI2IiwxMTIsMzI3OCwxMjIsMTNdLFsiclZRdTZlOVJyR1kiLCLkvaDov5jlnKjnlKhcIuiwkOmfs+azlVwi6IOM5Y2V6K+N5ZCXPyDlroPpl67popjlh7rlnKjlk6rlhL8/IiwiMjAyMy0wMi0xNSIsMzMzLDQwMzIsMTMxLDE0XSxbIlc2NEd0b3Ftc0lRIiwi5Y2B5LqM55Sf6IKW55qE6Iux5paH57+76K+ROiDlhZTmmK9oYXJlPyDpvKDmmK9yYXQ/IOeJm+aYr294PyDnjKrmmK9ib2FyPyIsIjIwMjMtMDEtMjEiLDI4Miw0NjgzLDIxOSwxNl0sWyJHR19XY0tsTFJITSIsIuOAiuWNlueBq+aftOeahOWwj+Wls+WtqeOAi+iLseaWh+eJiCAoVGhlIExpdHRsZSBNYXRjaCBHaXJsKSIsIjIwMjMtMDEtMDEiLDQwMywxNTUwMCwzMzMsMTldLFsiQThEcnhrMUpfTXciLCLkuprmtLLmnInkupvlm73lkI3lkKvkuYnnnJ/lpYfnibkhIOS9oOefpemBk1wi6Zu36b6Z5LmL5ZywXCLmmK/lk6rkuKrlm73lrrblkJc/IiwiMjAyMi0xMC0xNSIsODM0LDEzMzI5LDUzOSw5MV0sWyJxTDhGYWtRWi1FVSIsIlvkvZzlk4HmrKPotY9dIDIwMjLlubTor7rotJ3lsJTmloflrablpZblvpfkuLsg5a6J5aauwrfln4PlsJTor7ogKEFubmllIEVybmF1eCkg44CK5oKg5oKg5bKB5pyI44CLKExlcyBBbm7DqWVzKSIsIjIwMjItMTAtMDkiLDEzMiwyOTc3MSw0NjMsNTZdLFsiWUJDOENBRDh1N28iLCLov5nkupvms5Xlm73lkI3niYzkvaDor7vplJnkuoblkKc/IiwiMjAyMi0xMC0wNSIsMjg0LDY5MzEsMzIzLDI0XSxbIk5mN3I4UFRhaGFZIiwi5L2g6IO96K+05YWo5YWr5aSn6KGM5pif55qE6Iux5paH5ZCXPyIsIjIwMjItMDktMjUiLDM2MCwxMTcwMCw0MzYsMzJdLFsiTUJkLWFqdXpzT3ciLCJmb3LmlLnmiJBmcm/kvaDlsLHkuI3orqTor4bkuoY/IiwiMjAyMi0wOS0yMSIsMzg5LDEwNDMwLDQwMiwxOF0sWyJVU0dkbjZ1TngzcyIsImZvcueahOacrOS5ieaYr+i/meS4qj8hIOS9oOeMnOS4jeWIsOWQpz8iLCIyMDIyLTA5LTE4Iiw0ODAsMTY3MzAsODkwLDczXSxbIlVaR3NvcURPV2FFIiwi5L2g6IO96K+05YWo5LiD5aSn5rSy55qE6Iux5paH5ZCXPyIsIjIwMjItMDktMTciLDI3NCw2NzcxLDI4OCwxMF0sWyJ5TmNwOUhib1ZtZyIsIuS4lueVjOaciVwi5Zub5aSn5rSLXCLov5jmmK9cIuS6lOWkp+a0i1wiPyDkvaDog73or7TlhajlkJc/IiwiMjAyMi0wOS0xNCIsMzE2LDg5NDUsMzMwLDQwXSxbIlBGb3hoekVUUG04Iiwi5L2g6IO955yL5oeCXCLlpbPnjovpqb7ltKlcIueahOiLseaWh+eah+WupOWFrOWRiuWQlz8iLCIyMDIyLTA5LTEwIiwzMTgsMTQ0MzYsODc4LDMxXSxbImlVclBRdF9wa1M0Iiwi44CK5rC06LCD5q2M5aS0IOaYjuaciOWHoOaXtuacieOAi+iLseaWh+eJiCIsIjIwMjItMDktMTAiLDk2LDMwNDc0LDUyNCw0OV0sWyJwWEZyZFYzVmQ1ayIsIuOAiuaIkeabvuS4g+asoemEmeinhuiHquW3seeahOeBtemtguOAiyjnuqrkvK/kvKYpIiwiMjAyMi0wOC0xOCIsNjUsMTg1MjEsMzg4LDMxXSxbIktRZmpvbDdsdFZFIiwiaW4gNSBtaW51dGVz5Yiw5bqV5pivXCI15YiG6ZKf5YaFXCLov5jmmK9cIjXliIbpkp/lkI5cIj8iLCIyMDIyLTA4LTA3IiwyODAsMjE5ODIsNzY4LDQ2XSxbIlZWVW11U09EYktzIiwiY29udGVzdCBjb250ZXh0IGNvbnRhY3QgY29udHJhY3QgY29udHJhc3QuLi4g6L+Z5Lqb6K+N5YK75YK75YiG5LiN5riFPyIsIjIwMjItMDctMjUiLDI5NiwxOTczNiw4NDAsNDBdLFsiWFN2LVRyc3JfbEUiLCJjYW7lkoxjYW4ndOWQrOi1t+adpeW+iOWDjz8g5Y+R6Z+z5Yy65Yir5piv5LuA5LmIPyDlpoLkvZXliIbmuIXmpZo/IiwiMjAyMi0wNy0wMyIsMTc4LDE4Njg5LDcxOCwzNV0sWyI2Slo3LVZrbzFIOCIsIuS9oOaYr+S7gOS5iOaYn+W6pz8g55+l6YGT55So6Iux6K+t5ZKL6K+05ZCXPyIsIjIwMjItMDYtMTkiLDQ0MSwxNzIyMSw3NjMsNjRdLFsiS1M1VTNjcmE1Q3MiLCLkvaDog73liIbmuIV0aHJvdWdoLCB0aG91Z2h0LCB0b3VnaCwgdGhvdWdoLCB0aG9yb3VnaCwgdGhyb3VnaG91dD8iLCIyMDIyLTA2LTEzIiwxMjMsMTM3ODksNTI3LDEyXSxbIjlVWEh0R0VSUzFvIiwi5L2g6IO95YiG5riFc29tZXRpbWUsIHNvbWV0aW1lcywgc29tZSB0aW1lLCBzb21lIHRpbWVzPyIsIjIwMjItMDYtMDciLDI5MSwxNTkyMiw3NjYsMjNdLFsiZmpfZnRQZU9CZlEiLCLjgIrorrrlranlrZDjgItPbiBDaGlsZHJlbiAo57qq5Lyv5LymKSIsIjIwMjItMDYtMDEiLDk0LDIxODc0LDQ3MyxudWxsXSxbIjE2eFFGblVVYmhFIiwi54ix5LymwrflnaHnmoTkvKDkuJbkuYvkvZzjgIrkuYzpuKbjgIso5b2x6KeG5re35Ymq54mIKSIsIjIwMjItMDUtMjEiLDE0MiwxNTAzNiwzNDcsMTZdLFsiNWxEMHZMN3V3MEEiLCLkvaDog73liIbmuIVvdGhlciwgb3RoZXJzLCB0aGUgb3RoZXIsIHRoZSBvdGhlcnMsIGFub3RoZXIsIG9uZSBhbm90aGVyPyIsIjIwMjItMDUtMTUiLDM1NiwyMzM2NiwxMDAzLDQxXSxbIm9YRGlvb2FtLTVvIiwi6K+66LSd5bCU5aWW5b6X5Li7IOiBgumygei+vjrjgIrmiJHllpzmrKLkvaDmmK/lr4LpnZnnmoTjgIsoSSBMaWtlIEZvciBZb3UgVG8gQmUgU3RpbGwgYnkgUGFibG8gTmVydWRhKSIsIjIwMjItMDUtMDMiLDEyMCwyNDY5Nyw2NjgsMjRdLFsiUW1HU3NobXRpdEUiLCLog4zljZXor43np5jor4A6IFwi5qC85p6X5a6a5b6LXCI/IiwiMjAyMi0wNC0yNCIsNTc4LDE0MTkwMCwzNjUyLDE4NF0sWyJ4WjV2eUwtV3lDOCIsIue+juW+l+S7pOS6uueqkuaBr+eahOiLseaWh+ivlzogU2hlIFdhbGtzIEluIEJlYXV0eSBieSBMb3JkIEJ5cm9uICjmi5zkvKbnmoTkvKDkuJbnu4/lhbgpIiwiMjAyMi0wNC0yMCIsNzQsMjk0NjUsNjE2LDIxXSxbIml5bHRFSFJpMzlJIiwi6aKg6KaG5L2g5a+56Iux6K+t6K+N5rGH55qE6K6k55+lISIsIjIwMjItMDQtMTciLDExMjUsMTM0MDMzLDQ5NTMsMTQ3XSxbIjJ5cFpuclhhZ1RRIiwi44CK6K+35LiN6KaB5Zyo5oiR5Z2f5YmN5ZOt5rOj44CLIiwiMjAyMi0wNC0wNiIsNjgsMjI2MjMsNzI4LDQ2XSxbIlpTRTJGVlVOejg4IiwiNDjkuKroi7Hor63pn7PmoIfnpLrojIPlj5Hpn7MgKOW7uuiuruaUtuiXjykiLCIyMDIyLTAzLTE0IiwyOTEsMjA1NzU2LDMyMTYsNzNdLFsiTzRUd201MW4yWHciLCIxNeWIhumSn+eahOiLseivremfs+agh+ivviIsIjIwMjItMDMtMTMiLDk4OSwxMDkyMjcsMjc5Myw3Ml0sWyJMRXpsSDNOZG9IcyIsIuS9oOWQrOivtOi/h+iLseivreeahFwi6ZmQ5a6a6K+NXCLlkJc/IiwiMjAyMi0wMy0wNiIsMTkxLDEyODg0LDM3NiwxMF0sWyJpWFB1OWtHa2g2OCIsIuiBgumygei+vjog5aaC5p6c5L2g5b+Y6K6w5oiRIChJZiBZb3UgRm9yZ2V0IE1lIGJ5IFBhYmxvIE5lcnVkYSkiLCIyMDIyLTAzLTAyIiwxMzgsMTk2NzcsNjg0LDMyXSxbIlV4Uko0VmFPNy1FIiwi6Iux6K+t5Y+56K+NIChZbywgQXd3LCBFd3csIE9NRywgV1RGLCBBaGEsIE5haCwgT29wcy4uLikiLCIyMDIyLTAyLTIwIiwyNDUsMTAxNTcsMzA5LDE1XSxbIjZPTUE2ZlRtZWJVIiwi5peg5rOV6LaF6LaK55qE6Iux5paH5ZGK55m9IiwiMjAyMi0wMi0xNSIsMTE1LDEwODAxLDQ3MiwyOV0sWyJHQ2luX2h1dno1byIsIuiLseivreWKqOivjTog5Y+K54mpL+S4jeWPiueJqSwg5Yqo5L2cL+eKtuaAgSwg5a6M5YWoL+S4jeWujOWFqCwg6LCT6K+tL+mdnuiwk+ivrSjpmZDlrpov6Z2e6ZmQ5a6aKS4uLiIsIjIwMjItMDItMDkiLDI3NywyMDA2Niw1MDgsMTRdLFsibVBHYmotQmVTTGMiLCLjgIrmg4XkurrnmoTnnLznnZvjgIsgKFNvbm5ldCAxMzAgLSBNeSBNaXN0cmVzcycgRXllcykiLCIyMDIyLTAyLTA2Iiw2OSwxMzExMCwyMzksMTBdLFsiOWoyU2hLTi15VFUiLCLoi7Hor63or63ms5U6IOWPpeWtkOaIkOWIhiAmIOWPpeWtkOWIhuexuyIsIjIwMjItMDItMDQiLDI5MSwyMjk4OSw2NTksMzRdLFsibkpuTVloTEQ3NXMiLCLjgIrlvZPmiJHnnJ/mraPlvIDlp4vniLHoh6rlt7HjgIso5Y2T5Yir5p6XKSIsIjIwMjItMDItMDIiLDIyMyw1NDkzNSwxODIxLDc5XSxbIkotZkpJdFFOUm44Iiwi5rOw5oiI5bCU44CK5paw5pyI6ZuG44CL5YWoNDDpm4YgKOS4reiLsemAkOWPpeWvueeFpywg57ud576O57uP5YW45LmL5L2cKSIsIjIwMjItMDEtMjYiLDMzNTMsNjUyNzYsMjczMCw1NV0sWyJrQTlUNmJfVWxnYyIsIuiLseivreivreazlTog5L2/5b255Yqo6K+NIiwiMjAyMi0wMS0xOSIsNTQ1LDE3OTM3LDYxMywyOV0sWyJzRWFxMkt0WUNEayIsIuS9oOi/mOaQnuS4jeaHglwi57O75Yqo6K+NXCI/IFwi57O7XCLliLDlupXllaXmhI/mgJ0/IiwiMjAyMi0wMS0xMyIsMTkyLDE3MTExLDQ3NywxNl0sWyItbVJsb2NwZVlBOCIsIuiLseivreivreazlTog5Yqp5Yqo6K+NICjln7rmnKzliqnliqjor40sIOaDheaAgeWKqeWKqOivjSwg5Y2K5Yqp5Yqo6K+NKSIsIjIwMjEtMTItMzAiLDE0MDUsMzkzNTMsMTIzOCw0NF0sWyJzWEJLM0ZodWI4byIsIuiLseivreagh+eCueespuWPt+eUqOazlSAo6YCX5Y+3LCDlj6Xlj7csIOWIhuWPtywg5YaS5Y+3LCDlvJXlj7csIOegtOaKmOWPtywg6Zeu5Y+3LCDlj7nlj7csIOi/nuWtl+espiwg5pKH5Y+3LCDnnIHnlaXlj7cpIiwiMjAyMS0xMi0xNiIsNjQ3LDI4MDk4LDEzMDMsNzldLFsid1FHRHQ3RUw5RGMiLCLoi7Hor63or63ms5U6IOWJr+ivjSAo5pa55byPLCDnqIvluqYsIOWcsOeCuSwg5pe26Ze0LCDpopHnjocsIOeWkemXriwg6L+e5o6lLCDlhbPns7ssIOWPpeWtkCkiLCIyMDIxLTEyLTA5Iiw4MDMsMzIzMzcsMTA3OCwzMl0sWyIzaHZwMjVFZjBJZyIsIuiLseivreivreazlTog5b2i5a656K+NICjliY3nva4sIOWQjue9riwg566A5Y2VLCDlpI3lkIgsIOavlOi+g+e6pywg5pyA6auY57qnKSIsIjIwMjEtMTItMDIiLDEwODksMzIxMjUsMTA0Myw0MF0sWyIwc1NYTUxiOEVvSSIsIuiLseivreivreazlTog6L+e6K+NKOW5tuWIlywg6YCJ5oupLCDovazmipgsIOWboOaenCwg5LuO5bGeKSIsIjIwMjEtMTEtMjUiLDU0MCwyNTY2OCw4NTEsMjVdLFsidTBxM09WcFpnMkEiLCJzaXh0aOWSjG1vbnRoc+i/meagt+eahOivjeWIsOW6leaAjuS5iOivuz8iLCIyMDIxLTExLTE4IiwxNDYsMzY2ODQsMTQxOSwxMDldLFsiWjVWamVSOGlVSjQiLCLoi7Hor63or63ms5U6IOS7o+ivjSjkurrnp7AsIOeJqeS4uywg5Y+N6LqrLCDlvLrosIMsIOebuOS6kiwg5oyH56S6LCDkuI3lrposIOeWkemXriwg6L+e5o6lLCDlhbPns7spIiwiMjAyMS0xMS0xNCIsMTIyNSwyNjE5MSw4MTcsMzZdLFsiSG53ZnZoa0VTWUEiLCLoi7Hor63or63ms5U6IOaVsOivjSAo5Z+65pWw5bqP5pWwLCDliIbmlbAsIOWwj+aVsCwg5YCN5pWwLCDlm5vliJnov5DnrpcsIOaXpeacn+W5tOS7oywg5rip5bqmLCDplb/lrr3pq5guLikiLCIyMDIxLTEwLTE0Iiw5NjIsMzEwNTYsMTEwMiw3Ml0sWyJSQkR6MFBsWVFXWSIsIjI05Liq5biM6IWK5a2X5q+N5Yiw5bqV6K+75ZWlPyDmlbDlraYv54mp55CG6ICB5biI55u05ZG85YaF6KGMISIsIjIwMjEtMTAtMDMiLDYyMiw0NzI4NSwxMzYzLDUyXSxbImE0WjA5NndsaUhzIiwi6Iux6K+t6K+t5rOVOiDlkI3or40gKOaZrumAmiwg5LiT5pyJLCDkuKrkvZMsIOmbhuWQiCwg54mp6LSoLCDmir3osaEsIOWPr+aVsCwg5LiN5Y+v5pWwLi4uKSIsIjIwMjEtMDktMTciLDg3MywzNDAyMiwxMDc1LDQyXSxbIlpqVjVYWEI4dG9BIiwi5pWw5a2m5LiJ6KeS5Ye95pWwc2luLCBjb3MsIHRhbi4uLiDnlKjoi7Hor63liLDlupXmgI7kuYjor7s/IiwiMjAyMS0wOS0xMiIsMTQ4LDIwNDM0LDQ5NiwyNl0sWyI4VmRhaXhUWmlJcyIsIuWKqOWbvkdJRuWIsOW6leaAjuS5iOivuz8iLCIyMDIxLTA5LTA1IiwxMTcsNzg4NSwzNDksNDhdLFsiYllHVnlzMlJkbFkiLCLoi7Hor63or63ms5U6IOWGoOivjSAo5L2g55yf5LqG6Kej5LiN5a6a5Yag6K+NLCDlrprlhqDor40sIOmbtuWGoOivjeWQlz8pIiwiMjAyMS0wOC0xNyIsMTEzMyw2NDAzMSwyMTU4LDExNl0sWyI2ZEs2eWhRZkgzQSIsIuS4reWbveS6uuacieW/heimgeWPluiLseaWh+WQjeWQlz8iLCIyMDIxLTA4LTA4IiwzMDksMTI4MjgsNDQ2LDE0OF0sWyJZX3puTzRTVzJ3cyIsIuWTquS4quiLseaWh+WQjeabtOmAguWQiOS9oD8gKOWPluiLseaWh+WQjee7iOaegeaMh+WNlykiLCIyMDIxLTA3LTIxIiwxMDMwLDEyMjUzNywyOTMyLDcwOF0sWyJCelJFZFBRMFNnayIsImFwcOi/meS4quivjeS9oOivu+mUmeS6huWQpz8iLCIyMDIxLTA3LTExIiwxMTMsMTA2NDQsNTU1LDQ5XSxbImZEeVZtZjI2Wm4wIiwi6Iux6K+t6K+t5rOVOiDkuLvosJPkuIDoh7QiLCIyMDIxLTA3LTA3Iiw4NjEsMzUzMjUsMTI5MCw2MV0sWyJjYWhUYngxRUt3cyIsInZsb2fov5nkuKror43kvaDor7vplJnkuoblkKc/IiwiMjAyMS0wNi0yMCIsMTQ4LDE1ODk4LDc3OSw2MF0sWyJvd3lMckdSVlExSSIsIuivreazlTog6Iux6K+t5Lit55qE55yB55WlIiwiMjAyMS0wNS0yOCIsNTczLDIyMDQwLDk4OSwzNF0sWyJLa1R2dDNwclprcyIsIuiLseivreS4reeahOW8uuiwgyIsIjIwMjEtMDUtMTEiLDY5OCwyODE5Niw5NjMsNDddLFsiMHdBek15UHhoXzgiLCLkvaDmoLnmnKzkuI3mh4Loi7HmloflkI0hICjotbbntKfmiavnm7IpIiwiMjAyMS0wNC0xOCIsNjcwLDI3OTM2OCw3NzkzLDEwMDBdLFsiVmNaZ2xMcEZsUnMiLCLoi7Hor63ku4vor43mlLvnlaUgKOeci+WujOWwseaHgikiLCIyMDIxLTA0LTExIiwyNzk4LDQxMTE0MSwxNTA3Niw0MzJdLFsiUVo0eXVHYUZRTWMiLCLoi7Hor63mnoTor43ms5Uo6IOM5Y2V6K+N5b+F5aSHKSIsIjIwMjEtMDMtMjciLDEyNTEsMzAwOTQ4LDk1NDcsMzQ5XSxbInVLVWp0NGdwWk5NIiwi6Iux6K+t55qE5YmN5LiW5LuK55SfKOWSjOS4g+Wkp+WnkeWFq+Wkp+WnqCkiLCIyMDIxLTAzLTIyIiw1NDcsODU2NjksMjE2MiwxODNdLFsiQ0hPc1NJU3M5YkkiLCLoi7Hor63or63ms5U6IOeLrOeri+S4u+agvCIsIjIwMjEtMDMtMTEiLDUzNCwzNDgyMywxMDQ0LDgwXSxbImRFSUtzSlRHYnk0Iiwi6Iux6K+t6K+t5rOVOiDlgJLoo4Xlj6UiLCIyMDIxLTAzLTAzIiw2MDEsNDU5NTksMTMzOCw4Ml0sWyJEeFhfb3FjV3VPNCIsIuiLseivreivreazlTog6KKr5Yqo6K+t5oCBIiwiMjAyMS0wMi0wOCIsNTU3LDQzODI5LDExNjcsMzhdLFsiMnRQbHNZYTUzLWMiLCLjgIroi7Hpm4TogZTnm58oTE9MKeOAizEw5aSn57uP5YW45Y+w6K+NICjkuK3oi7HotY/mnpDorrLop6MpIiwiMjAyMS0wMi0wNCIsNzI1LDUxMDQxLDE4NzksODJdLFsiRzJJOGJNRjVSRGsiLCIyNuasvuWtl+avjSwg5L2g6K+76ZSZ5LqG5ZOq5LiA5qy+PyIsIjIwMjEtMDEtMjIiLDM0MCwzNDk5NCw5MjcsNjFdLFsiTGhiWjRUQWpnVW8iLCLpnZ7osJPor63liqjor43or6bop6M6IOS4jeWumuW8jywg5Yqo5ZCN6K+NLCDnjrDlnKjliIbor40sIOi/h+WOu+WIhuivjSIsIjIwMjAtMTItMjAiLDIyODgsMTk3MTcxLDcxNDUsMzU5XSxbIk52RkpkZnJaTnpRIiwi44CK5bCP546L5a2Q44CL5YWo6ZuGICjkuIspICjkuK3mlofniYgpIiwiMjAyMC0xMi0xMiIsNjc4NywxNTk3MDEsMjYwMCw5Ml0sWyJTdE5KSGk1YjJvTSIsIuOAiuWwj+eOi+WtkOOAi+WFqOmbhiAo5LiKKSAo6Iux5paH54mIKSIsIjIwMjAtMTItMTIiLDY5NDksMjMyODc1Niw0MzM0MSw4MTZdLFsiRlhNRGliQjlmSWMiLCLmlrnlvI/nirbor60o5Ymv6K+NKeS7juWPpSAo54q26K+tL+WJr+ivjeS7juWPpSAjNikiLCIyMDIwLTEyLTA2IiwxOTAsMjE2NTcsNTIyLDI2XSxbIkwzdzhHbFBJSUQ0Iiwi5Y6f5Zug54q26K+tKOWJr+ivjSnku47lj6UgKOeKtuivrS/lia/or43ku47lj6UgIzcpIiwiMjAyMC0xMi0wNiIsMjk3LDIyNDIyLDg4NywyN10sWyJVUFNwOUppUVNNcyIsIue7k+aenOeKtuivrSjlia/or40p5LuO5Y+lICjnirbor60v5Ymv6K+N5LuO5Y+lICM5KSIsIjIwMjAtMTItMDYiLDE1NCwyMDk1Niw2MTEsMTZdLFsiVWh1Rk9lMFpJWXciLCLnm67nmoTnirbor60o5Ymv6K+NKeS7juWPpSAo54q26K+tL+WJr+ivjeS7juWPpSAjOCkiLCIyMDIwLTEyLTA2Iiw2MCwxOTQwMCwyODAsOV0sWyJqSnlTMjlrVlV5byIsIuiuqeatpeeKtuivrSjlia/or40p5LuO5Y+lICjnirbor60v5Ymv6K+N5LuO5Y+lICM1KSIsIjIwMjAtMTItMDYiLDIxNCwyMzMwOSw3NTYsMjBdLFsiandOMVRRdlBJOXMiLCLmnaHku7bnirbor60o5Ymv6K+NKeS7juWPpSAo54q26K+tL+WJr+ivjeS7juWPpSAjNCkiLCIyMDIwLTExLTMwIiw0MTMsMzEwNjcsMTAzMCw0MF0sWyJmNFpFcjhtZmQwRSIsIuavlOi+g+eKtuivrSjlia/or40p5LuO5Y+lICjnirbor60v5Ymv6K+N5LuO5Y+lICMzKSIsIjIwMjAtMTEtMjMiLDE2NSwyNDI4NCw3NDcsMjBdLFsidlVlTHBuOGo5U00iLCLlnLDngrnnirbor60o5Ymv6K+NKeS7juWPpSAo54q26K+tL+WJr+ivjeS7juWPpSAjMikiLCIyMDIwLTExLTE1IiwxODgsMzEwMDksNjkzLDIxXSxbImJKS2ZLVEZqazRBIiwi5pe26Ze054q26K+tKOWJr+ivjSnku47lj6UgKOeKtuivrS/lia/or43ku47lj6UgIzEpIiwiMjAyMC0xMS0xMSIsMzU1LDQyOTM0LDE1NjIsNDldLFsieF9ScUlTSVlDemciLCLlrr7or63ooaXor63ku47lj6UgKOWQjeivjeS7juWPpSAjNSkiLCIyMDIwLTExLTAxIiwxNzIsMzAyNzgsNzIzLDE2XSxbImhQZXZwZTN5RXFjIiwi5ZCM5L2N6K+t5LuO5Y+lICjlkI3or43ku47lj6UgIzQpIiwiMjAyMC0xMC0yNCIsMjA4LDMzMTIzLDc4MiwyNl0sWyJSTVEtVjF5NjdwWSIsIuihqOivreS7juWPpSAo5ZCN6K+N5LuO5Y+lICMzKSIsIjIwMjAtMTAtMTQiLDE5OCwzODAwMiw5MzksMjFdLFsiNXRnU3N3RE43dFUiLCLlrr7or63ku47lj6UgKOWQjeivjeS7juWPpSAjMikiLCIyMDIwLTEwLTEwIiw1MjEsNTUyOTcsMTcxMSw0MV0sWyJiQWtuWEZ2VmNiayIsIuS4u+ivreS7juWPpSAo5ZCN6K+N5LuO5Y+lICMxKSjljIXmi6xcIuW9ouW8j+S4u+ivrVwiKSIsIjIwMjAtMDktMjkiLDQ4Miw3MzA1MCwxODE3LDc3XSxbIjFYRUtvTTRtaXRnIiwi5b2i5a656K+N5LuO5Y+lKOWumuivreS7juWPpS/lhbPns7vku47lj6UpOiDoi7Hor63ku47lj6XkuK3mnIDpmr7nmoQ/IiwiMjAyMC0wOS0yMiIsMTAyOSwxMjE1MzMsNDIwNCwzMDFdLFsiUWlMU2Znb2U4YW8iLCLoi7Hor63ku47lj6XliLDlupXmgI7kuYjlm57kuos/IiwiMjAyMC0wOS0yMiIsNDYyLDEwOTgyMSwzMTE4LDEwOV0sWyItU2ttMTJ3TkxhOCIsIuiLseivrVwi6Jma5ouf6K+t5rCUXCLlsLHmmK/ov5nkuYjnroDljZUo55yL5a6M5bCx5oeCISkiLCIyMDIwLTA5LTAzIiwxNTAyLDIxNDY2MCw3NDcxLDM2N10sWyJQNUZySUdneU5TYyIsIuiLseivreivreazlTogMTbnp43ml7bmgIHnu4jmnoHor6bop6MiLCIyMDIwLTA4LTE5IiwzNjI1LDY4NzgwMywyMTEzNSw4NzFdLFsiaXM3dm41VVJWY2MiLCLkuIDkuKrop4bpopHor7TmuIXmlbTkuKroi7Hor63or63ms5XkvZPns7so6YeN5aGR5L2g55qE6K+t5rOV6K6k55+l5qGG5p62KSIsIjIwMjAtMDgtMDciLDE2MjcsMjgxOTE5MSw5MDM5OSwyNTAwXSxbIkRYeDhTdGNYdWo0Iiwi6Iux6K+t55qE6K+t6LCDICjlpoLkvZXnlKjmr43or63kurrlo6vnmoRcIuiFlOiwg1wi6K+06K+dPykiLCIyMDIwLTA3LTE1IiwxNTY1LDQxNTg4MywxNjI3NCw4MTddLFsiVk1EaGRhTWtlQlUiLCLoi7Hor63nmoToioLlpY/lkoxcIuetieaXtuaAp1wiKOi/meaJjeaYr+S4reW8j+iLseivreeahOe9qumtgeeluOmmliEpIiwiMjAyMC0wNy0wNCIsNzc3LDM4MzAzOSwyMDAxNiwxMjAwXSxbImlGNnJqYllGb0dVIiwiW+iLseivreivremfs+aKgOW3p10g6L+e6K+7OiDlvLHor7so6LaF6YeN6KaBISko5L2g5LiN5Lya5rKh5ZCs6K+06L+H6L+Z5Liq5ZCnPykgKFdlYWsgRm9ybXMpIiwiMjAyMC0wNi0xMSIsNTczLDE0MjA3Miw2NTkwLDI2NV0sWyJ2Um5SWjR1bUp4dyIsIuiLseivreacgOmHjeimgeeahOmfs+agh+S9k+ezuyhESiwgS0ssIOmfpuawjywgQUhELi4uKSIsIjIwMjAtMDYtMDciLDY0MCwxMDA1NzIsMzg4MiwyOTZdLFsiMVNpT2F1TnFaSXciLCLms7DmiIjlsJTjgIrpo57puJ/pm4bjgIvoi7HmlofniYgzMjbpppblhajpm4Yo6Iux6Z+zK+e+jumfsyksIOmAguWQiOacl+ivu+WSjOe7g+WQrOWKmyIsIjIwMjAtMDYtMDMiLDI1ODQsMTg1ODAwLDUyNzQsMTU5XSxbInl5Yk1IbHptVjhvIiwiZnVja+aVmeWtpiAo5pyq5oiQ5bm05Lq66K+35Yu/6KeC55yLKSIsbnVsbCwzMzMsODQwMCxudWxsLG51bGxdXTsK"></script>
+
+    <script>
+    const RAW = (window.__V__ || []).map(a => ({ id: a[0], t: a[1], d: a[2], dur: a[3], v: a[4], l: a[5], c: a[6], u: "https://www.youtube.com/watch?v=" + a[0] }));
+    const VIDEOS = RAW.map(r => {
+      const rate = (r.l != null && r.v) ? r.l / r.v * 100 : null;
+      return Object.assign({}, r, {
+        year: r.d ? r.d.slice(0, 4) : null,
+        month: r.d ? r.d.slice(0, 7) : null,
+        rate: rate,
+        q: /[？?]/.test(r.t)
+      });
+    });
+
+    const $ = id => document.getElementById(id);
+    const fmt = n => n == null ? '—' : Math.round(n).toLocaleString('en-US');
+    const fmt1 = n => n == null ? '—' : n.toLocaleString('en-US', { maximumFractionDigits: 1 });
+    const esc = s => String(s).replace(/[&<>"']/g, ch => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[ch]));
+    function durFmt(sec) {
+      if (sec == null) return '—';
+      const h = Math.floor(sec / 3600), m = Math.floor(sec % 3600 / 60), s = sec % 60;
+      const mm = h > 0 ? String(m).padStart(2, '0') : String(m);
+      return (h > 0 ? h + ':' : '') + mm + ':' + String(s).padStart(2, '0');
+    }
+    function median(a) {
+      if (!a.length) return null;
+      const s = [...a].sort((x, y) => x - y), n = s.length;
+      return n % 2 ? s[(n - 1) / 2] : (s[n / 2 - 1] + s[n / 2]) / 2;
+    }
+    function quantile(sorted, p) {
+      if (!sorted.length) return null;
+      const k = (sorted.length - 1) * p, f = Math.floor(k), c = Math.ceil(k);
+      return f === c ? sorted[k] : sorted[f] * (c - k) + sorted[c] * (k - f);
+    }
+    function ranks(a) {
+      const idx = a.map((v, i) => [v, i]).sort((x, y) => x[0] - y[0]);
+      const r = new Array(a.length); let i = 0;
+      while (i < idx.length) {
+        let j = i;
+        while (j < idx.length && idx[j][0] === idx[i][0]) j++;
+        const avg = (i + j - 1) / 2 + 1;
+        for (let k = i; k < j; k++) r[idx[k][1]] = avg;
+        i = j;
+      }
+      return r;
+    }
+    function spearman(x, y) {
+      const n = x.length; if (n < 3) return null;
+      const rx = ranks(x), ry = ranks(y);
+      const mx = rx.reduce((a, b) => a + b, 0) / n, my = ry.reduce((a, b) => a + b, 0) / n;
+      let num = 0, dx = 0, dy = 0;
+      for (let i = 0; i < n; i++) { num += (rx[i] - mx) * (ry[i] - my); dx += (rx[i] - mx) ** 2; dy += (ry[i] - my) ** 2; }
+      return dx && dy ? num / Math.sqrt(dx * dy) : null;
+    }
+
+    /* ---------- tooltip ---------- */
+    const tip = $('tip');
+    function bindTips(scope) {
+      scope.querySelectorAll('[data-tip]').forEach(el => {
+        el.addEventListener('mousemove', e => {
+          tip.innerHTML = el.getAttribute('data-tip');
+          tip.style.opacity = '1';
+          const pad = 14, w = tip.offsetWidth, h = tip.offsetHeight;
+          let x = e.clientX + pad, y = e.clientY + pad;
+          if (x + w > innerWidth - 8) x = e.clientX - w - pad;
+          if (y + h > innerHeight - 8) y = e.clientY - h - pad;
+          tip.style.left = x + 'px'; tip.style.top = y + 'px';
+        });
+        el.addEventListener('mouseleave', () => { tip.style.opacity = '0'; });
+      });
+    }
+    function tipHTML(title, rows) {
+      let h = '<div class="tt">' + esc(title) + '</div>';
+      rows.forEach(r => { h += '<div class="tr"><span>' + esc(r[0]) + '</span><b>' + esc(r[1]) + '</b></div>'; });
+      return h;
+    }
+
+    /* ---------- filters ---------- */
+    const YEARS = ['2020', '2021', '2022', '2023', '2024', '2025', '2026'];
+    const chipsEl = $('yearChips');
+    function makeChip(val, label) {
+      const b = document.createElement('button');
+      b.type = 'button'; b.className = 'chip'; b.value = val;
+      b.setAttribute('aria-pressed', 'true'); b.textContent = label;
+      b.addEventListener('click', () => {
+        b.setAttribute('aria-pressed', b.getAttribute('aria-pressed') === 'true' ? 'false' : 'true');
+        render();
+      });
+      chipsEl.appendChild(b);
+    }
+    YEARS.forEach(y => makeChip(y, y + ' 年'));
+    makeChip('nodate', '未標日期');
+
+    const state = { sortKey: 'd', sortDir: -1 };
+    function getFiltered() {
+      const yrs = new Set([...chipsEl.querySelectorAll('.chip[aria-pressed="true"]')].map(b => b.value));
+      const kw = $('kw').value.trim().toLowerCase();
+      const dMin = +$('durMin').value * 60, dMax = +$('durMax').value * 60;
+      const minV = +$('minViews').value;
+      const qOnly = $('qOnly').checked;
+      return VIDEOS.filter(v => {
+        const ykey = v.year ? v.year : 'nodate';
+        if (!yrs.has(ykey)) return false;
+        if (kw && !v.t.toLowerCase().includes(kw)) return false;
+        if (v.dur != null && (v.dur < dMin || v.dur > dMax)) return false;
+        if (v.v != null && v.v < minV) return false;
+        if (qOnly && !v.q) return false;
+        return true;
+      });
+    }
+    function updateDurLabel() {
+      const a = +$('durMin').value, b = +$('durMax').value;
+      $('durVal').textContent = a + ' 分鐘 – ' + (b >= 116 ? '不限' : b + ' 分鐘');
+    }
+    ['durMin', 'durMax'].forEach(id => $(id).addEventListener('input', () => {
+      let a = +$('durMin').value, b = +$('durMax').value;
+      if (a > b) { if (id === 'durMin') { $('durMax').value = a; } else { $('durMin').value = b; } }
+      updateDurLabel(); render();
+    }));
+    $('kw').addEventListener('input', render);
+    $('minViews').addEventListener('change', render);
+    $('qOnly').addEventListener('change', render);
+    $('resetBtn').addEventListener('click', () => {
+      chipsEl.querySelectorAll('.chip').forEach(b => b.setAttribute('aria-pressed', 'true'));
+      $('kw').value = ''; $('durMin').value = 0; $('durMax').value = 116;
+      $('minViews').value = '0'; $('qOnly').checked = false;
+      updateDurLabel(); render();
+    });
+    $('dlBtn').addEventListener('click', () => {
+      const rows = getFiltered();
+      const head = 'video_id,title,publish_date,duration_sec,views,likes,comments,url';
+      const q = v => '"' + String(v == null ? '' : v).replace(/"/g, '""') + '"';
+      const lines = rows.map(r => [r.id, q(r.t), r.d || '', r.dur == null ? '' : r.dur, r.v == null ? '' : r.v, r.l == null ? '' : r.l, r.c == null ? '' : r.c, r.u].join(','));
+      const blob = new Blob(['\ufeff' + head + '\n' + lines.join('\n')], { type: 'text/csv;charset=utf-8' });
+      const a = document.createElement('a');
+      a.href = URL.createObjectURL(blob);
+      a.download = 'yingyutu_filtered_videos.csv';
+      document.body.appendChild(a); a.click(); a.remove();
+      setTimeout(() => URL.revokeObjectURL(a.href), 2000);
+    });
+
+    /* ---------- chart helpers ---------- */
+    const NS = 'http://www.w3.org/2000/svg';
+    function svgEl(tag, attrs) {
+      const el = document.createElementNS(NS, tag);
+      for (const k in attrs) el.setAttribute(k, attrs[k]);
+      return el;
+    }
+    function emptyMsg(el, text) { el.innerHTML = '<div class="empty">' + esc(text || '目前篩選下沒有資料') + '</div>'; }
+    function barChart(el, items, opts) {
+      // items: {label, value, tip, cls}
+      el.innerHTML = '';
+      if (!items.length || items.every(i => !i.value)) { emptyMsg(el); return; }
+      const W = 520, H = 250, PL = 44, PR = 8, PT = 22, PB = 34;
+      const iw = W - PL - PR, ih = H - PT - PB;
+      const max = Math.max(...items.map(i => i.value));
+      const svg = svgEl('svg', { viewBox: '0 0 ' + W + ' ' + H, role: 'img' });
+      for (let g = 0; g <= 4; g++) {
+        const y = PT + ih - ih * g / 4;
+        svg.appendChild(svgEl('line', { x1: PL, x2: W - PR, y1: y, y2: y, class: 'gl' }));
+        const t = svgEl('text', { x: PL - 6, y: y + 4, 'text-anchor': 'end', class: 'axis' });
+        t.textContent = opts.yFmt ? opts.yFmt(max * g / 4) : fmt(max * g / 4);
+        svg.appendChild(t);
+      }
+      const bw = iw / items.length;
+      items.forEach((it, i) => {
+        const bh = max ? it.value / max * ih : 0;
+        const rect = svgEl('rect', { x: PL + bw * i + bw * 0.18, y: PT + ih - bh, width: bw * 0.64, height: Math.max(bh, 0), class: it.cls || 'bar', rx: 3, 'data-tip': it.tip });
+        svg.appendChild(rect);
+        const vt = svgEl('text', { x: PL + bw * i + bw / 2, y: PT + ih - bh - 5, 'text-anchor': 'middle', class: 'axis', style: 'font-weight:700;fill:var(--ink)' });
+        vt.textContent = it.vLabel != null ? it.vLabel : fmt(it.value);
+        svg.appendChild(vt);
+        const lt = svgEl('text', { x: PL + bw * i + bw / 2, y: PT + ih + 16, 'text-anchor': 'middle', class: 'axis' });
+        lt.textContent = it.label;
+        svg.appendChild(lt);
+      });
+      el.appendChild(svg);
+      bindTips(el);
+    }
+
+    /* ---------- renderers ---------- */
+    function renderKPIs(rows) {
+      $('kCount').textContent = fmt(rows.length);
+      $('kViews').textContent = fmt(rows.reduce((a, r) => a + (r.v || 0), 0));
+      $('kMedViews').textContent = fmt1(median(rows.map(r => r.v).filter(v => v != null)));
+      const rates = rows.map(r => r.rate).filter(v => v != null);
+      const mr = median(rates);
+      $('kMedRate').textContent = mr == null ? '—' : mr.toFixed(2) + '%';
+      const qp = rows.length ? rows.filter(r => r.q).length / rows.length * 100 : null;
+      $('kQPct').textContent = qp == null ? '—' : qp.toFixed(1) + '%';
+      $('fCount').innerHTML = '目前顯示 <b>' + rows.length + '</b> 支影片（全部 152 支）';
+    }
+
+    function renderViewsHist(rows) {
+      const bins = [['<1萬', 0, 10000], ['1–2萬', 10000, 20000], ['2–5萬', 20000, 50000], ['5–10萬', 50000, 100000], ['10–20萬', 100000, 200000], ['20–50萬', 200000, 500000], ['50–100萬', 500000, 1000000], ['≥100萬', 1000000, Infinity]];
+      const items = bins.map(b => {
+        const n = rows.filter(r => r.v != null && r.v >= b[1] && r.v < b[2]).length;
+        return { label: b[0], value: n, tip: tipHTML('觀看 ' + b[0] + ' 次', [['影片支數', fmt(n)], ['占篩選後', rows.length ? (n / rows.length * 100).toFixed(1) + '%' : '—']]) };
+      });
+      barChart($('chViewsHist'), items, {});
+    }
+
+    function renderLogHist(rows) {
+      const vals = rows.map(r => r.v).filter(v => v != null && v > 0).map(v => Math.log10(v));
+      const lo = 2.9, hi = 6.6, w = 0.3, nb = Math.round((hi - lo) / w);
+      const items = [];
+      for (let i = 0; i < nb; i++) {
+        const a = lo + i * w, b = a + w;
+        const n = vals.filter(v => v >= a && v < b).length;
+        items.push({ label: i % 2 ? '' : a.toFixed(1), value: n, tip: tipHTML('log₁₀ 觀看 ' + a.toFixed(1) + ' – ' + b.toFixed(1), [['約當觀看', fmt(Math.pow(10, a)) + ' – ' + fmt(Math.pow(10, b)) + ' 次'], ['影片支數', fmt(n)]]) });
+      }
+      barChart($('chLogHist'), items, {});
+    }
+
+    function renderTop15(rows) {
+      const el = $('chTop15'); el.innerHTML = '';
+      const top = [...rows].filter(r => r.v != null).sort((a, b) => b.v - a.v).slice(0, 15);
+      if (!top.length) { emptyMsg(el); return; }
+      const W = 640, rowH = 30, PT = 6, PB = 24, PL = 30, PR = 86;
+      const H = PT + rowH * top.length + PB;
+      const iw = W - PL - PR, max = top[0].v;
+      const svg = svgEl('svg', { viewBox: '0 0 ' + W + ' ' + H, role: 'img' });
+      top.forEach((r, i) => {
+        const y = PT + i * rowH;
+        const rank = svgEl('text', { x: PL - 8, y: y + 17, 'text-anchor': 'end', class: 'axis', style: 'font-weight:700' });
+        rank.textContent = i + 1; svg.appendChild(rank);
+        const rect = svgEl('rect', { x: PL, y: y + 4, width: Math.max(r.v / max * iw, 2), height: 18, class: i < 2 ? 'barA' : 'bar', rx: 3, 'data-tip': tipHTML(r.t, [['發布日期', r.d || '未取得'], ['時長', durFmt(r.dur)], ['觀看', fmt(r.v) + ' 次'], ['讚數', fmt(r.l)], ['留言', fmt(r.c)], ['按讚率', r.rate == null ? '—' : r.rate.toFixed(2) + '%']]) });
+        svg.appendChild(rect);
+        const lab = svgEl('text', { x: PL + 6, y: y + 17, class: 'axis', style: 'fill:#fff;font-weight:600' });
+        const short = r.t.length > 26 ? r.t.slice(0, 26) + '…' : r.t;
+        lab.textContent = short; lab.setAttribute('data-tip', rect.getAttribute('data-tip'));
+        if (r.v / max * iw < 150) { lab.setAttribute('x', PL + r.v / max * iw + 8); lab.setAttribute('style', 'fill:var(--ink);font-weight:600'); }
+        svg.appendChild(lab);
+        const vt = svgEl('text', { x: PL + r.v / max * iw + 8 + (r.v / max * iw < 150 ? 0 : 0), y: y + 17, class: 'axis', style: 'font-weight:700;fill:var(--ink)' });
+        if (r.v / max * iw >= 150) { vt.setAttribute('x', PL + iw + 8); }
+        vt.textContent = fmt(r.v);
+        svg.appendChild(vt);
+      });
+      el.appendChild(svg); bindTips(el);
+    }
+
+    function renderDurBucket(rows) {
+      const el = $('chDurBucket'); el.innerHTML = '';
+      const buckets = [['<3 分鐘', 0, 180], ['3–5 分鐘', 180, 300], ['5–10 分鐘', 300, 600], ['10–20 分鐘', 600, 1200], ['≥20 分鐘', 1200, Infinity]];
+      const data = buckets.map(b => {
+        const sub = rows.filter(r => r.dur != null && r.dur >= b[1] && r.dur < b[2]);
+        return { label: b[0], n: sub.length, med: median(sub.map(r => r.v).filter(v => v != null)) };
+      });
+      const W = 520, grpH = 56, PT = 8, PL = 74, PR = 96, H = PT + grpH * data.length + 8;
+      const iw = W - PL - PR;
+      const maxN = Math.max(...data.map(d => d.n), 1), maxM = Math.max(...data.map(d => d.med || 0), 1);
+      const svg = svgEl('svg', { viewBox: '0 0 ' + W + ' ' + H, role: 'img' });
+      data.forEach((d, i) => {
+        const y = PT + i * grpH;
+        const lab = svgEl('text', { x: PL - 8, y: y + 15, 'text-anchor': 'end', class: 'axis', style: 'font-weight:700;fill:var(--ink)' });
+        lab.textContent = d.label; svg.appendChild(lab);
+        const tip = tipHTML('時長 ' + d.label, [['影片支數', fmt(d.n)], ['觀看中位數', fmt(d.med) + ' 次']]);
+        const r1 = svgEl('rect', { x: PL, y: y + 2, width: Math.max(d.n / maxN * iw, 0), height: 13, class: 'bar', rx: 3, 'data-tip': tip });
+        svg.appendChild(r1);
+        const t1 = svgEl('text', { x: PL + d.n / maxN * iw + 7, y: y + 13, class: 'axis' });
+        t1.textContent = d.n + ' 支'; svg.appendChild(t1);
+        const r2 = svgEl('rect', { x: PL, y: y + 22, width: d.med ? Math.max(d.med / maxM * iw, 2) : 0, height: 13, class: 'bar2', rx: 3, 'data-tip': tip });
+        svg.appendChild(r2);
+        const t2 = svgEl('text', { x: PL + (d.med ? d.med / maxM * iw : 0) + 7, y: y + 33, class: 'axis' });
+        t2.textContent = '中位 ' + fmt(d.med); svg.appendChild(t2);
+      });
+      el.appendChild(svg); bindTips(el);
+      const lg = document.createElement('p');
+      lg.className = 'csub'; lg.style.marginTop = '6px';
+      lg.innerHTML = '深綠＝支數，青綠＝觀看中位數（各自獨立尺度，僅供組內比較）';
+      el.appendChild(lg);
+    }
+
+    function renderStats(rows) {
+      const vars = [
+        ['觀看次數', rows.map(r => r.v)],
+        ['讚數', rows.map(r => r.l)],
+        ['留言數', rows.map(r => r.c)],
+        ['時長（秒）', rows.map(r => r.dur)],
+        ['按讚率（%）', rows.map(r => r.rate)]
+      ];
+      const tb = $('statsTable').querySelector('tbody'); tb.innerHTML = '';
+      vars.forEach(([name, all]) => {
+        const vals = all.filter(v => v != null).sort((a, b) => a - b);
+        const n = vals.length, miss = all.length - n;
+        const mean = n ? vals.reduce((a, b) => a + b, 0) / n : null;
+        const sd = n > 1 && mean != null ? Math.sqrt(vals.reduce((a, b) => a + (b - mean) ** 2, 0) / n) : (n === 1 ? 0 : null);
+        const f = name.includes('%') ? (v => v == null ? '—' : v.toFixed(2)) : fmt1;
+        const tr = document.createElement('tr');
+        tr.innerHTML = '<td><b>' + esc(name) + '</b></td><td>' + n + '</td><td>' + (miss ? '<span class="miss">' + miss + '</span>' : '0') + '</td><td>' + f(mean) + '</td><td>' + f(median(vals)) + '</td><td>' + f(sd) + '</td><td>' + f(n ? vals[0] : null) + '</td><td>' + f(quantile(vals, 0.25)) + '</td><td>' + f(quantile(vals, 0.75)) + '</td><td>' + f(n ? vals[n - 1] : null) + '</td>';
+        tb.appendChild(tr);
+      });
+    }
+
+    function renderYearly(rows) {
+      const el = $('chYearly'); el.innerHTML = '';
+      const years = YEARS.map(y => {
+        const sub = rows.filter(r => r.year === y);
+        return { y, n: sub.length, med: median(sub.map(r => r.v).filter(v => v != null)) };
+      }).filter(d => d.n > 0);
+      if (!years.length) { emptyMsg(el); return; }
+      const W = 520, H = 260, PL = 40, PR = 52, PT = 20, PB = 30;
+      const iw = W - PL - PR, ih = H - PT - PB;
+      const maxN = Math.max(...years.map(d => d.n)) * 1.15;
+      const maxM = Math.max(...years.map(d => d.med || 0)) * 1.15 || 1;
+      const svg = svgEl('svg', { viewBox: '0 0 ' + W + ' ' + H, role: 'img' });
+      for (let g = 0; g <= 4; g++) {
+        const y = PT + ih - ih * g / 4;
+        svg.appendChild(svgEl('line', { x1: PL, x2: W - PR, y1: y, y2: y, class: 'gl' }));
+        const tL = svgEl('text', { x: PL - 6, y: y + 4, 'text-anchor': 'end', class: 'axis' });
+        tL.textContent = Math.round(maxN * g / 4); svg.appendChild(tL);
+        const tR = svgEl('text', { x: W - PR + 6, y: y + 4, class: 'axis', style: 'fill:var(--rust)' });
+        tR.textContent = fmt(maxM * g / 4); svg.appendChild(tR);
+      }
+      const bw = iw / years.length;
+      let pts = '';
+      years.forEach((d, i) => {
+        const cx = PL + bw * i + bw / 2;
+        const bh = d.n / maxN * ih;
+        const tip = tipHTML(d.y + ' 年發布世代', [['發布支數', fmt(d.n) + ' 支'], ['觀看中位數', fmt(d.med) + ' 次'], ['累積總觀看', fmt(rows.filter(r => r.year === d.y).reduce((a, r) => a + (r.v || 0), 0)) + ' 次']]);
+        svg.appendChild(svgEl('rect', { x: cx - bw * 0.3, y: PT + ih - bh, width: bw * 0.6, height: bh, class: 'bar', rx: 3, 'data-tip': tip }));
+        const vt = svgEl('text', { x: cx, y: PT + ih - bh - 5, 'text-anchor': 'middle', class: 'axis', style: 'font-weight:700;fill:var(--ink)' });
+        vt.textContent = d.n; svg.appendChild(vt);
+        const lt = svgEl('text', { x: cx, y: PT + ih + 16, 'text-anchor': 'middle', class: 'axis' });
+        lt.textContent = d.y; svg.appendChild(lt);
+        const my = PT + ih - (d.med || 0) / maxM * ih;
+        pts += cx + ',' + my + ' ';
+        const dot = svgEl('circle', { cx, cy: my, r: 4.5, class: 'meddot', 'data-tip': tip });
+        svg.appendChild(dot);
+      });
+      const line = svgEl('polyline', { points: pts.trim(), class: 'medline' });
+      svg.insertBefore(line, svg.querySelector('.meddot'));
+      el.appendChild(svg); bindTips(el);
+    }
+
+    function renderMonthly(rows) {
+      const el = $('chMonthly'); el.innerHTML = '';
+      const byM = {};
+      rows.forEach(r => { if (r.month) { (byM[r.month] = byM[r.month] || []).push(r); } });
+      const months = Object.keys(byM).sort();
+      if (!months.length) { emptyMsg(el); return; }
+      const items = months.map(m => {
+        const sub = byM[m], tot = sub.reduce((a, r) => a + (r.v || 0), 0);
+        return { label: '', value: tot, vLabel: '', tip: tipHTML(m + ' 發布世代', [['發布支數', fmt(sub.length) + ' 支'], ['累積總觀看', fmt(tot) + ' 次'], ['觀看中位數', fmt(median(sub.map(r => r.v))) + ' 次']]), m };
+      });
+      const W = 520, H = 250, PL = 48, PR = 8, PT = 14, PB = 34;
+      const iw = W - PL - PR, ih = H - PT - PB;
+      const max = Math.max(...items.map(i => i.value));
+      const svg = svgEl('svg', { viewBox: '0 0 ' + W + ' ' + H, role: 'img' });
+      for (let g = 0; g <= 4; g++) {
+        const y = PT + ih - ih * g / 4;
+        svg.appendChild(svgEl('line', { x1: PL, x2: W - PR, y1: y, y2: y, class: 'gl' }));
+        const t = svgEl('text', { x: PL - 6, y: y + 4, 'text-anchor': 'end', class: 'axis' });
+        const mv = max * g / 4;
+        t.textContent = mv >= 10000 ? Math.round(mv / 10000) + '萬' : fmt(mv); svg.appendChild(t);
+      }
+      const bw = iw / items.length;
+      items.forEach((it, i) => {
+        const bh = it.value / max * ih;
+        svg.appendChild(svgEl('rect', { x: PL + bw * i + 0.5, y: PT + ih - bh, width: Math.max(bw - 1, 1), height: bh, class: 'bar', 'data-tip': it.tip }));
+        if (it.m.endsWith('-01') || i === 0) {
+          const lt = svgEl('text', { x: PL + bw * i + bw / 2, y: PT + ih + 16, 'text-anchor': 'middle', class: 'axis' });
+          lt.textContent = it.m.slice(0, 4); svg.appendChild(lt);
+        }
+      });
+      el.appendChild(svg); bindTips(el);
+    }
+
+    function scatter(el, pts, opts) {
+      // pts: {x, y, r, tip} already in display (log) coordinates domain given by opts
+      el.innerHTML = '';
+      if (pts.length < 2) { emptyMsg(el); return; }
+      const W = 520, H = 300, PL = 52, PR = 14, PT = 26, PB = 40;
+      const iw = W - PL - PR, ih = H - PT - PB;
+      const svg = svgEl('svg', { viewBox: '0 0 ' + W + ' ' + H, role: 'img' });
+      opts.xTicks.forEach(tk => {
+        const x = PL + (tk.pos - opts.x0) / (opts.x1 - opts.x0) * iw;
+        svg.appendChild(svgEl('line', { x1: x, x2: x, y1: PT, y2: PT + ih, class: 'gl' }));
+        const t = svgEl('text', { x, y: PT + ih + 16, 'text-anchor': 'middle', class: 'axis' });
+        t.textContent = tk.lab; svg.appendChild(t);
+      });
+      opts.yTicks.forEach(tk => {
+        const y = PT + ih - (tk.pos - opts.y0) / (opts.y1 - opts.y0) * ih;
+        svg.appendChild(svgEl('line', { x1: PL, x2: PL + iw, y1: y, y2: y, class: 'gl' }));
+        const t = svgEl('text', { x: PL - 6, y: y + 4, 'text-anchor': 'end', class: 'axis' });
+        t.textContent = tk.lab; svg.appendChild(t);
+      });
+      const xl = svgEl('text', { x: PL + iw / 2, y: H - 4, 'text-anchor': 'middle', class: 'axis', style: 'font-weight:700' });
+      xl.textContent = opts.xLab; svg.appendChild(xl);
+      const yl = svgEl('text', { x: PL, y: 13, 'text-anchor': 'start', class: 'axis', style: 'font-weight:700' });
+      yl.textContent = opts.yLab; svg.appendChild(yl);
+      pts.forEach(p => {
+        const cx = PL + (p.x - opts.x0) / (opts.x1 - opts.x0) * iw;
+        const cy = PT + ih - (p.y - opts.y0) / (opts.y1 - opts.y0) * ih;
+        svg.appendChild(svgEl('circle', { cx, cy, r: p.r, class: 'pt', 'data-tip': p.tip }));
+      });
+      el.appendChild(svg); bindTips(el);
+    }
+
+    function renderScatter1(rows) {
+      const data = rows.filter(r => r.dur != null && r.v != null && r.dur > 0 && r.v > 0);
+      const maxL = Math.max(...data.map(r => r.l || 0), 1);
+      const pts = data.map(r => ({
+        x: Math.log10(r.dur), y: Math.log10(r.v),
+        r: 3 + 7 * Math.sqrt((r.l || 0) / maxL),
+        tip: tipHTML(r.t, [['發布日期', r.d || '未取得'], ['時長', durFmt(r.dur) + '（' + fmt(r.dur) + ' 秒）'], ['觀看', fmt(r.v) + ' 次'], ['讚數', fmt(r.l)], ['留言', fmt(r.c)]])
+      }));
+      scatter($('chScatter1'), pts, {
+        x0: 1.6, x1: 4.0, y0: 2.8, y1: 6.6,
+        xTicks: [{ pos: Math.log10(60), lab: '1分' }, { pos: Math.log10(180), lab: '3分' }, { pos: Math.log10(600), lab: '10分' }, { pos: Math.log10(1800), lab: '30分' }, { pos: Math.log10(3600), lab: '60分' }],
+        yTicks: [{ pos: 3, lab: '1千' }, { pos: 4, lab: '1萬' }, { pos: 5, lab: '10萬' }, { pos: 6, lab: '100萬' }],
+        xLab: '時長（log 尺度）', yLab: '觀看（log 尺度）'
+      });
+      const rho = spearman(data.map(r => r.dur), data.map(r => r.v));
+      const p = document.createElement('p'); p.className = 'csub'; p.style.marginTop = '6px';
+      p.textContent = 'Spearman ρ（時長–觀看）＝ ' + (rho == null ? '—' : rho.toFixed(2)) + '（目前篩選，n=' + data.length + '）';
+      $('chScatter1').appendChild(p);
+    }
+
+    function renderScatter2(rows) {
+      const data = rows.filter(r => r.v != null && r.v > 0 && r.rate != null);
+      const pts = data.map(r => ({
+        x: Math.log10(r.v), y: r.rate, r: 4,
+        tip: tipHTML(r.t, [['發布日期', r.d || '未取得'], ['觀看', fmt(r.v) + ' 次'], ['讚數', fmt(r.l)], ['按讚率', r.rate.toFixed(2) + '%'], ['留言', fmt(r.c)]])
+      }));
+      scatter($('chScatter2'), pts, {
+        x0: 2.8, x1: 6.6, y0: 0, y1: 7.5,
+        xTicks: [{ pos: 3, lab: '1千' }, { pos: 4, lab: '1萬' }, { pos: 5, lab: '10萬' }, { pos: 6, lab: '100萬' }],
+        yTicks: [{ pos: 0, lab: '0%' }, { pos: 2, lab: '2%' }, { pos: 4, lab: '4%' }, { pos: 6, lab: '6%' }],
+        xLab: '觀看（log 尺度）', yLab: '按讚率'
+      });
+      const rho = spearman(data.map(r => r.v), data.map(r => r.rate));
+      const p = document.createElement('p'); p.className = 'csub'; p.style.marginTop = '6px';
+      p.textContent = 'Spearman ρ（觀看–按讚率）＝ ' + (rho == null ? '—' : rho.toFixed(2)) + '（目前篩選，n=' + data.length + '）';
+      $('chScatter2').appendChild(p);
+    }
+
+    function renderHeat(rows) {
+      const el = $('chHeat'); el.innerHTML = '';
+      const vars = [
+        ['時長', r => r.dur], ['觀看', r => r.v], ['讚數', r => r.l], ['留言', r => r.c], ['按讚率', r => r.rate]
+      ];
+      const dark = matchMedia('(prefers-color-scheme: dark)').matches;
+      const grid = document.createElement('div');
+      grid.className = 'hm';
+      grid.style.gridTemplateColumns = '64px repeat(' + vars.length + ', 1fr)';
+      grid.appendChild(document.createElement('div'));
+      vars.forEach(v => { const h = document.createElement('div'); h.className = 'hcell'; h.textContent = v[0]; grid.appendChild(h); });
+      vars.forEach((vi, i) => {
+        const h = document.createElement('div'); h.className = 'hcell'; h.style.textAlign = 'right'; h.textContent = vi[0]; grid.appendChild(h);
+        vars.forEach((vj, j) => {
+          const cell = document.createElement('div'); cell.className = 'cell';
+          const pairs = rows.filter(r => vi[1](r) != null && vj[1](r) != null);
+          let rho = null;
+          if (i === j) rho = 1;
+          else if (pairs.length >= 3) rho = spearman(pairs.map(r => vi[1](r)), pairs.map(r => vj[1](r)));
+          if (rho == null) { cell.textContent = '—'; cell.style.background = 'var(--surface2)'; cell.style.color = 'var(--muted)'; }
+          else {
+            const a = Math.abs(rho);
+            if (rho >= 0) cell.style.background = dark ? 'rgba(47,191,155,' + (0.12 + a * 0.75) + ')' : 'rgba(12,122,92,' + (0.08 + a * 0.72) + ')';
+            else cell.style.background = dark ? 'rgba(251,146,60,' + (0.12 + a * 0.75) + ')' : 'rgba(194,65,12,' + (0.08 + a * 0.68) + ')';
+            cell.style.color = a > 0.62 ? '#fff' : 'var(--ink)';
+            cell.textContent = rho.toFixed(2);
+            cell.title = vi[0] + ' × ' + vj[0] + '：ρ = ' + rho.toFixed(2) + '（n=' + pairs.length + '）';
+          }
+          grid.appendChild(cell);
+        });
+      });
+      el.appendChild(grid);
+    }
+
+    function renderDetail(rows) {
+      const tb = $('detailTable').querySelector('tbody'); tb.innerHTML = '';
+      const sorted = [...rows].sort((a, b) => {
+        const k = state.sortKey;
+        let av = k === 'rate' ? a.rate : a[k], bv = k === 'rate' ? b.rate : b[k];
+        if (k === 't') { av = a.t; bv = b.t; return state.sortDir * av.localeCompare(bv, 'zh-Hant'); }
+        if (av == null && bv == null) return 0;
+        if (av == null) return 1;
+        if (bv == null) return -1;
+        return state.sortDir * (av < bv ? -1 : av > bv ? 1 : 0);
+      });
+      if (!sorted.length) { tb.innerHTML = '<tr><td colspan="8" class="empty">目前篩選下沒有影片</td></tr>'; return; }
+      sorted.forEach(r => {
+        const tr = document.createElement('tr');
+        tr.innerHTML =
+          '<td>' + (r.d ? esc(r.d) : '<span class="miss">—</span>') + '</td>' +
+          '<td class="title-cell">' + esc(r.t) + (r.q ? '<span class="qtag">問句</span>' : '') + '</td>' +
+          '<td>' + durFmt(r.dur) + '</td>' +
+          '<td>' + fmt(r.v) + '</td>' +
+          '<td>' + (r.l == null ? '<span class="miss">—</span>' : fmt(r.l)) + '</td>' +
+          '<td>' + (r.c == null ? '<span class="miss">—</span>' : fmt(r.c)) + '</td>' +
+          '<td>' + (r.rate == null ? '<span class="miss">—</span>' : r.rate.toFixed(2) + '%') + '</td>' +
+          '<td><a class="yt" href="' + esc(r.u) + '" target="_blank" rel="noopener">YouTube ↗</a></td>';
+        tb.appendChild(tr);
+      });
+      document.querySelectorAll('#detailTable th[data-k]').forEach(th => {
+        const base = th.getAttribute('data-base') || th.textContent;
+        th.setAttribute('data-base', base);
+        th.innerHTML = esc(base) + (th.dataset.k === state.sortKey ? ' <span class="arr">' + (state.sortDir === 1 ? '▲' : '▼') + '</span>' : '');
+      });
+    }
+    document.querySelectorAll('#detailTable th[data-k]').forEach(th => {
+      th.addEventListener('click', () => {
+        const k = th.dataset.k;
+        if (state.sortKey === k) state.sortDir *= -1;
+        else { state.sortKey = k; state.sortDir = k === 't' || k === 'd' ? 1 : -1; if (k === 'd') state.sortDir = -1; }
+        render();
+      });
+    });
+
+    function render() {
+      const rows = getFiltered();
+      renderKPIs(rows);
+      renderViewsHist(rows);
+      renderLogHist(rows);
+      renderTop15(rows);
+      renderDurBucket(rows);
+      renderStats(rows);
+      renderYearly(rows);
+      renderMonthly(rows);
+      renderScatter1(rows);
+      renderScatter2(rows);
+      renderHeat(rows);
+      renderDetail(rows);
+    }
+    updateDurLabel();
+    render();
+    </script>
+      <script>
+      if ("serviceWorker" in navigator) {
+        window.addEventListener("load", () => {
+          navigator.serviceWorker.register("sw.js").catch(() => {});
+        });
+      }
+    </script>
+  </body>
+</html>
